@@ -1,0 +1,162 @@
+import { useMemo, useState } from 'react';
+import {
+  FREE_AGENT, agentFeeRate, isWindowOpen, makeBid, marketPlayers, overall, playerValue, releasePlayer, renewContract,
+  spendingCapUse, wageDemand, weeklyWages, type GameState, type MarketEntry, type Position,
+} from '@gaffer/engine';
+
+const GROUPS: Record<string, Position[]> = {
+  All: [], Keepers: ['GK'], Defenders: ['CB', 'LB', 'RB', 'LWB', 'RWB'],
+  Midfielders: ['DM', 'CM', 'AM', 'LM', 'RM'], Attackers: ['LW', 'RW', 'ST'],
+};
+
+const stars = (n: number) => '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n);
+const AGENT_NOTE: Record<string, string> = {
+  Shark: 'Shark agent: +5% fee, +20% wages',
+  Friend: 'Friendly agent: −10% wages',
+  Ghost: 'Ghost agent: may vanish mid-deal',
+  Standard: '',
+};
+
+function ListingCard({ m, game, onBid }: { m: MarketEntry; game: GameState; onBid: (fee: number, wage: number) => string }) {
+  const [msg, setMsg] = useState('');
+  const [fee, setFee] = useState(m.askingPrice);
+  const rating = Math.max(1, Math.min(5, Math.round((m.ovrHigh - 55) / 7)));
+  const reviews = 100 + Math.round((m.player.attrs.tec * 37 + m.player.age * 11) % 3000);
+  const free = m.player.clubId === FREE_AGENT;
+  const agentCut = Math.round(fee * agentFeeRate(game) * 10) / 10;
+  return (
+    <article className="card" style={{ gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <span style={{ fontWeight: 700, fontSize: 16 }}>{m.player.name}</span>
+        <span className="mono muted">{m.player.pos} · {m.player.age}</span>
+      </div>
+      <span className="muted" style={{ fontSize: 13 }}>from {m.clubName}{m.player.trait !== 'None' ? ` · “${m.player.trait}”` : ''}</span>
+      <span style={{ fontSize: 13 }}><span style={{ color: 'var(--yellow)' }}>{stars(rating)}</span> <span className="muted">{reviews.toLocaleString()} fan reviews</span></span>
+      <span className="mono" style={{ fontSize: 12 }}>Scout says OVR {m.ovrLow}–{m.ovrHigh}</span>
+      <span style={{ fontSize: 26, fontWeight: 700 }}>{free ? 'Free' : `£${m.askingPrice}M`}</span>
+      <span className="muted" style={{ fontSize: 12 }}>wants £{m.wageDemand}K/week{AGENT_NOTE[m.agent] ? ` · ${AGENT_NOTE[m.agent]}` : ''}</span>
+      {!free && (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+          <span className="label">Your bid £M</span>
+          <input type="number" step="0.5" min="0" value={fee} onChange={e => setFee(Number(e.target.value))}
+            style={{ width: 90, minHeight: 36, background: 'var(--pitch)', border: '1px solid var(--line)', color: 'var(--chalk)', padding: '0 8px', fontFamily: 'var(--mono)' }} />
+          <span className="muted">+ £{agentCut}M agent</span>
+        </label>
+      )}
+      <button className="btn" style={{ fontSize: 17, minHeight: 40 }} onClick={() => setMsg(onBid(free ? 0 : fee, m.wageDemand))}>
+        {free ? 'Sign now' : 'Submit bid'}
+      </button>
+      {msg && <span style={{ fontSize: 13, color: msg.startsWith('Done') ? 'var(--green)' : 'var(--orange)' }}>{msg}</span>}
+    </article>
+  );
+}
+
+export function Transfers({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
+  const [group, setGroup] = useState('All');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [query, setQuery] = useState('');
+  const open = isWindowOpen(game);
+  const all = useMemo(() => marketPlayers(game), [game]);
+  const budget = game.clubs.find(c => c.id === game.userClubId)!.budget;
+  const list = all.filter(m => (group === 'All' || GROUPS[group]!.includes(m.player.pos))
+    && (!freeOnly || m.player.clubId === FREE_AGENT)
+    && (!query || `${m.player.name} ${m.player.pos} ${m.player.trait} ${m.clubName}`.toLowerCase().includes(query.toLowerCase())))
+    .sort((a, b) => Number(b.askingPrice <= budget) - Number(a.askingPrice <= budget))
+    .slice(0, 24);
+  const squadSize = game.players.filter(p => p.clubId === game.userClubId).length;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16, borderTop: '3px solid var(--yellow)' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontFamily: 'var(--display)', fontSize: 34, fontWeight: 800 }}>transferzon</span>
+          <span className="label">deliver to: {game.clubs.find(c => c.id === game.userClubId)!.name}</span>
+        </div>
+        <input type="search" aria-label="Search players" placeholder="Search players, positions, traits…" value={query} onChange={e => setQuery(e.target.value)}
+          style={{ flex: '1 1 260px', minHeight: 44, background: 'var(--chalk)', color: 'var(--ink)', border: 0, padding: '0 12px', fontSize: 15 }} />
+        <span className="mono">Budget £{budget}M · Squad {squadSize}/28 · {open ? <span className="ok">Window OPEN</span> : <span className="warn">Window shut: free agents only</span>}</span>
+      </div>
+      <div className="nav">
+        {Object.keys(GROUPS).map(g => <button key={g} aria-current={g === group ? 'page' : undefined} onClick={() => setGroup(g)}>{g}</button>)}
+        <button aria-current={freeOnly ? 'page' : undefined} onClick={() => setFreeOnly(!freeOnly)}>Free agents</button>
+      </div>
+      <div className="grid g3">
+        {list.map(m => (
+          <ListingCard key={m.player.id} m={m} game={game} onBid={(fee, wage) => {
+            const { state, result } = makeBid(game, m.player.id, fee, wage);
+            if (state !== game) setGame(state);
+            return result.message;
+          }} />
+        ))}
+        {!list.length && <p className="muted">No results. Try another filter.</p>}
+      </div>
+      <span className="muted" style={{ fontSize: 13 }}>Clubs hide their real minimum near the asking price. Bid within about 15% below it and they counter. Windows: weeks 1–4 and 19–22.</span>
+    </div>
+  );
+}
+
+export function Finances({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
+  const [msg, setMsg] = useState('');
+  const club = game.clubs.find(c => c.id === game.userClubId)!;
+  const cap = spendingCapUse(game);
+  const ledger = game.finance.ledger.filter(r => r.season === game.season).slice(-8).reverse();
+  const squad = game.players.filter(p => p.clubId === game.userClubId).sort((a, b) => a.contractYears - b.contractYears || overall(b) - overall(a));
+  return (
+    <div className="row">
+      <section className="grow">
+        <div className="grid g4">
+          <div className="card meter"><span className="label">Budget</span><span className="v" style={{ color: club.budget < 0 ? 'var(--red)' : undefined }}>£{club.budget}M</span></div>
+          <div className="card meter"><span className="label">Wages a week</span><span className="v">£{weeklyWages(game, game.userClubId)}M</span></div>
+          <div className="card meter"><span className="label">Season revenue</span><span className="v">£{game.finance.seasonRevenue}M</span></div>
+          <div className="card meter">
+            <span className="label">Spending cap</span>
+            <span className="v" style={{ color: cap > 100 ? 'var(--red)' : cap > 95 ? 'var(--orange)' : 'var(--green)' }}>{cap}%</span>
+            <div className="bar"><span style={{ width: `${Math.min(100, cap)}%`, background: cap > 100 ? 'var(--red)' : cap > 95 ? 'var(--orange)' : 'var(--green)' }} /></div>
+          </div>
+        </div>
+        <div className="card">
+          <h2>Contracts</h2>
+          {msg && <span className="warn" style={{ fontSize: 14 }}>{msg}</span>}
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Player</th><th className="n">OVR</th><th className="n">Age</th><th className="n">Years left</th><th className="n">Wage</th><th className="n">Wants</th><th className="n">Value</th><th /></tr></thead>
+              <tbody>
+                {squad.map(p => {
+                  const want = wageDemand(game, p);
+                  return (
+                    <tr key={p.id}>
+                      <td style={{ fontWeight: 600 }}>{p.name}</td><td className="n">{overall(p)}</td><td className="n">{p.age}</td>
+                      <td className="n" style={{ color: p.contractYears <= 1 ? 'var(--orange)' : undefined }}>{p.contractYears}</td>
+                      <td className="n">£{p.wage}K</td><td className="n">£{want}K</td><td className="n">£{playerValue(p)}M</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button className="pill" onClick={() => { const r = renewContract(game, p.id, 3, want); setMsg(r.message); if (r.ok) setGame(r.state); }}>Renew 3 yr</button>{' '}
+                        <button className="pill" onClick={() => { try { setGame(releasePlayer(game, p.id)); setMsg(`Released ${p.name}.`); } catch (e) { setMsg((e as Error).message); } }}>Release</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <span className="muted" style={{ fontSize: 13 }}>Players whose contract hits 0 at season end leave for free. Releasing pays half the wages left on the deal.</span>
+        </div>
+      </section>
+      <aside className="side">
+        <div className="card">
+          <h2>Last 8 weeks</h2>
+          <table>
+            <thead><tr><th>Wk</th><th className="n">Gate</th><th className="n">TV</th><th className="n">Spons.</th><th className="n">Wages</th></tr></thead>
+            <tbody>
+              {ledger.map(r => <tr key={`${r.season}-${r.week}`}><td className="mono">{r.week}</td><td className="n">{r.gate}</td><td className="n">{r.tv}</td><td className="n">{r.sponsor}</td><td className="n bad">−{r.wages}</td></tr>)}
+              {!ledger.length && <tr><td colSpan={5} className="muted">No matches played yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="card">
+          <h2>Transfers this season</h2>
+          <span className="mono">Spent £{game.finance.seasonTransferSpend}M · Received £{game.finance.seasonTransferIncome}M</span>
+          <span className="muted" style={{ fontSize: 13 }}>Spending cap: annual wages plus net transfer spend, against revenue. Over 100% at season end costs 3 points for every 5% over.</span>
+        </div>
+      </aside>
+    </div>
+  );
+}

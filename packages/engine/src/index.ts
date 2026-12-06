@@ -9,3 +9,8 @@ export {
   planWeek, playWeek, startNextSeason, table, clubById,
 } from './season';
 export type { Focus, WeekReport, NewGameOptions, ActionDef } from './season';
+export {
+  FREE_AGENT, SQUAD_MAX, SQUAD_MIN, agentFeeRate, agentOf, askingPrice, boardTarget, isWindowOpen, makeBid,
+  marketPlayers, migrate, playerValue, releasePlayer, renewContract, resolveDecision, spendingCapUse, wageDemand,
+  weeklyIncome, weeklyWages,
+} from './economy';

@@ -24,8 +24,9 @@ export function nextFixture(g: GameState) {
   return g.fixtures.find(f => f.week === g.week && (f.home === g.userClubId || f.away === g.userClubId));
 }
 
-export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
+export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResolve }: {
   game: GameState; settings: Settings;
+  onResolve: (id: string, option: number) => string;
   onPlay: (actionIds: string[], focus: Focus) => void;
   onNextSeason: () => void; onNewCareer: () => void;
 }) {
@@ -40,6 +41,7 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
   const actions = ACTIONS.filter(a => !(a.adult && settings.familyFriendly));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
   const seasonOver = game.week > SEASON_WEEKS;
+  const mustAnswer = game.pending.some(d => d.kind !== 'offer');
 
   if (game.sacked) {
     return (
@@ -61,6 +63,8 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
           <Meter name="Confidence" value={game.meters.confidence} />
           <Meter name="Board trust" value={game.meters.boardTrust} suffix="%" />
         </div>
+
+        {!seasonOver && game.pending.length > 0 && <Decisions game={game} onResolve={onResolve} />}
 
         {seasonOver ? (
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
@@ -107,7 +111,8 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
             <span className="label">Week {game.week} of {SEASON_WEEKS} · {fx.home === game.userClubId ? 'Home' : 'Away'}</span>
             <h2>vs {opp.name}</h2>
             <span className="muted">Their reputation {opp.rep} · yours {club.rep}</span>
-            <button className="btn" onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
+            <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
+            {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the press and the board first.</span>}
           </div>
         )}
         <div className="card">
@@ -131,6 +136,31 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
           {game.log.slice(-5).reverse().map((l, i) => <div key={i} style={{ borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 14 }}>{l}</div>)}
         </div>
       </aside>
+    </div>
+  );
+}
+
+function Decisions({ game, onResolve }: { game: GameState; onResolve: (id: string, option: number) => string }) {
+  const [last, setLast] = useState('');
+  const tone = { press: 'var(--link)', board: 'var(--orange)', offer: 'var(--green)' } as const;
+  return (
+    <div className="card" style={{ borderTop: '3px solid var(--orange)' }}>
+      <h2>Waiting on you</h2>
+      {last && <span className="mono" style={{ fontSize: 13, color: 'var(--yellow)' }}>{last}</span>}
+      {game.pending.map(d => (
+        <div key={d.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <span className="label" style={{ color: tone[d.kind] }}>{d.kind === 'press' ? 'Press conference' : d.kind === 'board' ? 'Board meeting' : 'Transfer offer'} · {d.title}</span>
+          <span style={{ fontSize: 15 }}>{d.body}</span>
+          <div className="grid g3">
+            {d.options.map((o, i) => (
+              <button key={i} className="choice" style={{ minHeight: 72 }} onClick={() => setLast(onResolve(d.id, i))}>
+                <span className="t" style={{ fontSize: 14 }}>{o.label}</span>
+                <span className="d">{o.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

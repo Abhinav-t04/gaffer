@@ -1,5 +1,6 @@
 import { DIFFICULTY, MATCH, costToReach } from './config';
-import { CLUBS, generateLeague } from './generate';
+import { FREE_AGENT, SQUAD_MIN, applyFinances, autoResolve, boardTarget, expireContracts, generateWeekEvents, migrate, spendingCapUse } from './economy';
+import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type Side } from './match';
 import { FORMATIONS, pickEleven } from './positions';
 import { Rng } from './rng';
@@ -70,12 +71,17 @@ export function newGame(opts: NewGameOptions): GameState {
   for (const c of clubs) tactics[c.id] = aiTactic(rng, c, players.filter(p => p.clubId === c.id));
   const meters: Meters = { spirit: 70, stamina: 90, confidence: 60, boardTrust: 60, fanMood: 60 };
   if (opts.gaffer.backstory === 'Ex-pro') meters.spirit += 5;
-  return {
+  const state: GameState = {
     version: 1, seed: opts.seed, rngState: rng.state, difficulty: opts.difficulty, season: 1, week: 1,
     userClubId, gaffer: opts.gaffer, gafferPoints: 1000 - gafferSpend(opts.gaffer), meters,
     clubs, players, fixtures: makeFixtures(rng, clubs.map(c => c.id)), tactics,
     lossStreak: 0, weekEdge: 0, sacked: false, log: [`Season 1 begins. ${opts.gaffer.name} takes charge of ${clubs.find(c => c.id === userClubId)?.name}.`],
+    finance: { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 },
+    deductions: {}, pending: [],
   };
+  // Draw week 1's decisions from a separate stream so they never shift the season's results.
+  generateWeekEvents(state, new Rng(opts.seed ^ 0x5eed));
+  return state;
 }
 
 /** AI picks the formation its squad fits best, and a style from its reputation. */
@@ -99,6 +105,7 @@ export function table(state: GameState): TableRow[] {
     else if (f.homeGoals < f.awayGoals) { a.won++; h.lost++; a.points += 3; }
     else { h.drawn++; a.drawn++; h.points++; a.points++; }
   }
+  for (const [id, pts] of Object.entries(state.deductions ?? {})) { const r = rows.get(id); if (r) r.points -= pts; }
   return [...rows.values()].sort((x, y) => y.points - x.points || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.clubId.localeCompare(y.clubId));
 }
 
@@ -179,11 +186,13 @@ export interface WeekReport {
 export function playWeek(state: GameState, userTactic?: Tactic): { state: GameState; report: WeekReport } {
   if (state.sacked) throw new Error('You have been sacked. Start a new career.');
   if (state.week > SEASON_WEEKS) throw new Error('Season is over');
-  const s = clone(state);
+  const s = migrate(clone(state));
   const cfg = DIFFICULTY[s.difficulty];
   const rng = Rng.fromState(s.rngState);
   if (userTactic) s.tactics[s.userClubId] = userTactic;
   const notes: string[] = [];
+  // Unanswered press, board and transfer decisions take their default answer.
+  autoResolve(s, rng);
   const suspendedBefore = new Set(s.players.filter(p => p.suspendedWeeks > 0).map(p => p.id));
   const results: MatchResult[] = [];
   let userMatch: MatchResult | undefined;
@@ -221,6 +230,8 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     const rec = MATCH.weeklyRecovery * (isUser ? cfg.staminaRecovery * (1 + (s.gaffer.stats.fitness - 50) / 200) : 1);
     p.fitness = clamp(Math.round(p.fitness + rec));
   }
+
+  applyFinances(s);
 
   // The user's result moves the meters, board and Gaffer Points.
   if (userMatch) {
@@ -269,9 +280,23 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   s.week++;
   s.weekEdge = 0;
   if (s.week > SEASON_WEEKS && !s.sacked) {
+    // Spending cap: 3 points off for every 5% over.
+    const cap = spendingCapUse(s);
+    if (cap > 100) {
+      const pts = 3 * Math.ceil((cap - 100) / 5);
+      s.deductions[s.userClubId] = (s.deductions[s.userClubId] ?? 0) + pts;
+      notes.push(`Spending cap breached (${cap}%): ${pts} points deducted.`);
+    }
+    const finalPos = table(s).findIndex(r => r.clubId === s.userClubId) + 1;
+    const target = boardTarget(s);
+    if (target !== undefined && finalPos > target) {
+      s.meters.boardTrust = clamp(s.meters.boardTrust - 15);
+      notes.push(`Missed the board's target of ${target}. Trust −15.`);
+    }
     s.gafferPoints += Math.round(100 * cfg.gafferPointsMultiplier);
-    notes.push(`Season ${s.season} survived. Final position: ${position}.`);
+    notes.push(`Season ${s.season} survived. Final position: ${finalPos}.`);
   }
+  if (!s.sacked && s.week <= SEASON_WEEKS) generateWeekEvents(s, rng);
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
   return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), results, position, sacked: s.sacked, notes } };
@@ -285,7 +310,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
 export function startNextSeason(state: GameState): GameState {
   if (state.sacked) throw new Error('You have been sacked. Start a new career.');
   if (state.week <= SEASON_WEEKS) throw new Error('The season is not over yet');
-  const s = clone(state);
+  const s = migrate(clone(state));
   const rng = Rng.fromState(s.rngState);
   const final = table(s);
   for (const p of s.players) {
@@ -300,7 +325,6 @@ export function startNextSeason(state: GameState): GameState {
       a.att = Math.max(20, a.att - rng.int(0, 2));
       a.men = Math.min(99, a.men + 1);
     }
-    p.contractYears = p.contractYears <= 1 ? rng.int(2, 4) : p.contractYears - 1;
     p.fitness = 100; p.injuredWeeks = 0; p.suspendedWeeks = 0; p.yellowCards = 0;
   }
   final.forEach((row, i) => {
@@ -308,7 +332,13 @@ export function startNextSeason(state: GameState): GameState {
     const prize = Math.round((20 - i) * 2.5 * 10) / 10;
     club.budget = Math.round((club.budget + prize) * 10) / 10;
   });
+  const left = expireContracts(s, rng);
+  if (left.length) s.log.push(`Contracts ran out: ${left.join(', ')} left on a free.`);
+  refillSquads(s, rng);
   s.meters.boardTrust = Math.round(s.meters.boardTrust + (60 - s.meters.boardTrust) * 0.5);
+  s.finance.seasonTransferSpend = 0; s.finance.seasonTransferIncome = 0; s.finance.seasonRevenue = 0; s.finance.seasonWages = 0;
+  s.deductions = {};
+  s.pending = [];
   s.meters.stamina = 100;
   s.season++;
   s.week = 1;
@@ -316,9 +346,34 @@ export function startNextSeason(state: GameState): GameState {
   s.weekEdge = 0;
   s.fixtures = makeFixtures(rng, s.clubs.map(c => c.id));
   for (const c of s.clubs) if (c.id !== s.userClubId) s.tactics[c.id] = aiTactic(rng, c, s.players.filter(p => p.clubId === c.id));
-  s.rngState = rng.state;
   s.log.push(`Season ${s.season} begins.`);
+  generateWeekEvents(s, rng);
+  s.rngState = rng.state;
   return s;
+}
+
+/** AI clubs sign free agents back to 22; your club gets academy kids if below the minimum. */
+function refillSquads(s: GameState, rng: Rng): void {
+  let n = s.players.length;
+  for (const club of s.clubs) {
+    const squad = () => s.players.filter(p => p.clubId === club.id);
+    if (club.id !== s.userClubId) {
+      while (squad().length < 22) {
+        const free = s.players.filter(p => p.clubId === FREE_AGENT).sort((a, b) => b.attrs.tec + b.attrs.def - a.attrs.tec - a.attrs.def)[0];
+        if (free && rng.chance(0.7)) { free.clubId = club.id; free.contractYears = rng.int(1, 3); continue; }
+        const pos = rng.pick(['CB', 'CM', 'ST', 'LB', 'RB', 'GK', 'LW', 'RW'] as const);
+        s.players.push(makePlayer(rng, `p${++n}`, club.id, pos, club.rep - 8, `Academy ${pos} ${n}`, 1));
+      }
+    } else {
+      while (squad().length < SQUAD_MIN) {
+        const pos = rng.pick(['CB', 'CM', 'ST', 'LB', 'RB', 'GK'] as const);
+        const kid = makePlayer(rng, `p${++n}`, club.id, pos, club.rep - 15, `Academy ${pos} ${n}`, 2);
+        kid.age = rng.int(17, 19);
+        s.players.push(kid);
+        s.log.push(`Academy kid ${kid.name} promoted to fill the squad.`);
+      }
+    }
+  }
 }
 
 export function clubById(state: GameState, id: string): Club | undefined {

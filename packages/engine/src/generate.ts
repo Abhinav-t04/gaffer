@@ -60,7 +60,7 @@ const TRAITS: Trait[] = ['Leader', 'Diva', 'Clown', 'Big-game', 'Unlucky', 'Inju
 
 const clamp = (v: number, lo = 20, hi = 99) => Math.max(lo, Math.min(hi, Math.round(v)));
 
-function makePlayer(rng: Rng, id: string, clubId: string, pos: Position, clubRep: number, name: string, depth: number): Player {
+export function makePlayer(rng: Rng, id: string, clubId: string, pos: Position, clubRep: number, name: string, depth: number): Player {
   const age = rng.int(18, 34);
   // Starters (first choice in each slot) are better than backups.
   const base = 42 + clubRep * 0.36 - depth * 4 + rng.gauss() * 4;

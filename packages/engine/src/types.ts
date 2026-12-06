@@ -149,4 +149,74 @@ export interface GameState {
   weekEdge: number;
   sacked: boolean;
   log: string[];
+  /** Added in step 3; `migrate()` fills these for older saves. */
+  finance: Finance;
+  /** League points removed per club this season (spending cap breaches). */
+  deductions: Record<string, number>;
+  /** Press, board and transfer decisions waiting for the user. */
+  pending: Decision[];
+}
+
+export interface LedgerRow {
+  season: number;
+  week: number;
+  gate: number;
+  tv: number;
+  sponsor: number;
+  wages: number;
+  transfers: number;
+}
+
+export interface Finance {
+  ledger: LedgerRow[];
+  seasonTransferSpend: number;
+  seasonTransferIncome: number;
+  seasonRevenue: number;
+  seasonWages: number;
+}
+
+export type MeterEffects = Partial<Record<'spirit' | 'confidence' | 'fanMood' | 'boardTrust' | 'budget', number>>;
+
+export interface DecisionOption {
+  label: string;
+  hint: string;
+  effects: MeterEffects;
+  /** Extra engine action when picked. */
+  action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low';
+  /** Media savvy check: chance the answer lands; on a miss `failEffects` apply instead. */
+  mediaCheck?: boolean;
+  failEffects?: MeterEffects;
+}
+
+export interface Decision {
+  id: string;
+  kind: 'press' | 'board' | 'offer';
+  title: string;
+  body: string;
+  options: DecisionOption[];
+  defaultIndex: number;
+  playerId?: string;
+  fromClubId?: string;
+  fee?: number;
+  /** Board target: finish at or above this position. */
+  target?: number;
+}
+
+export type AgentType = 'Shark' | 'Friend' | 'Ghost' | 'Standard';
+
+export interface MarketEntry {
+  player: Player;
+  clubName: string;
+  /** Scout's rating range; narrower with a better scouting stat. */
+  ovrLow: number;
+  ovrHigh: number;
+  askingPrice: number;
+  wageDemand: number;
+  agent: AgentType;
+}
+
+export interface BidResult {
+  status: 'accepted' | 'countered' | 'rejected' | 'player-refused' | 'collapsed' | 'closed';
+  message: string;
+  counterFee?: number;
 }

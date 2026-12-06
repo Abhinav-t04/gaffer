@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY, clubById, planWeek, playWeek, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { Finances, Transfers } from './screens/Economy';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
@@ -7,13 +8,14 @@ import { load, save, type Screen, type Session, type Settings } from './store';
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
-  { id: 'table', label: 'Table' }, { id: 'settings', label: 'Settings' },
+  { id: 'table', label: 'Table' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
+  { id: 'settings', label: 'Settings' },
 ];
 
 export function App() {
   const [session, setSession] = useState<Session>(() => {
     const saved = load();
-    return { ...(saved.game ? { game: saved.game } : {}), settings: saved.settings, screen: saved.game ? 'hub' : 'creator' };
+    return { ...(saved.game ? { game: migrate(saved.game) } : {}), settings: saved.settings, screen: saved.game ? 'hub' : 'creator' };
   });
   const [draft, setDraft] = useState<Draft>(newDraft);
   const { game, settings, screen, report } = session;
@@ -56,11 +58,14 @@ export function App() {
           {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>
       )}
-      {screen === 'hub' && <Hub game={game} settings={settings} onPlay={play} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
+      {screen === 'hub' && <Hub game={game} settings={settings} onPlay={play}
+        onResolve={(id, i) => { const r = resolveDecision(game, id, i); setGame(r.state); return r.message; }} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
       {screen === 'matchday' && report && <Matchday game={game} report={report} settings={settings} onDone={() => go('hub')} />}
       {screen === 'squad' && <Squad game={game} />}
       {screen === 'tactics' && <Tactics game={game} onChange={(t: Tactic) => setGame({ ...game, tactics: { ...game.tactics, [game.userClubId]: t } }, 'tactics')} />}
       {screen === 'table' && <LeagueTable game={game} />}
+      {screen === 'transfers' && <Transfers game={game} setGame={g => setGame(g, 'transfers')} />}
+      {screen === 'finances' && <Finances game={game} setGame={g => setGame(g, 'finances')} />}
       {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman} />}
     </main>
   );
