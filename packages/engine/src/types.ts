@@ -106,7 +106,7 @@ export interface TableRow {
 export type MatchEventKind =
   | 'kickoff' | 'goal' | 'chance' | 'woodwork' | 'save' | 'yellow' | 'red'
   | 'penalty-goal' | 'penalty-miss' | 'injury' | 'own-goal' | 'howler'
-  | 'seagull' | 'halftime' | 'fulltime';
+  | 'seagull' | 'halftime' | 'fulltime' | 'moment' | 'talk' | 'weather' | 'disallowed';
 
 export interface MatchEvent {
   minute: number;
@@ -114,6 +114,8 @@ export interface MatchEvent {
   side: 'home' | 'away' | 'none';
   playerId?: string;
   text: string;
+  /** Set when this event is a Legends moment. */
+  momentId?: string;
 }
 
 export interface MatchResult {
@@ -126,6 +128,45 @@ export interface MatchResult {
   events: MatchEvent[];
   injuries: string[];
   reds: string[];
+  /** Legends moments that happened in this match. */
+  moments: { id: string; side: 'home' | 'away'; playerId?: string }[];
+  referee?: string;
+  weather?: Weather;
+}
+
+export type Weather = 'Clear' | 'Rain' | 'Wind' | 'Snow' | 'Fog';
+export type Personality = 'Mind-gamer' | 'Purist' | 'Bus-parker' | 'Hothead';
+
+export interface Manager {
+  name: string;
+  personality: Personality;
+  media: number;
+}
+
+export interface Chirp {
+  id: string;
+  author: string;
+  handle: string;
+  text: string;
+  kind: 'fan' | 'rival' | 'player' | 'owner' | 'rumour' | 'stats' | 'you';
+  likes: number;
+  season: number;
+  week: number;
+}
+
+export interface MomentRecord {
+  id: string;
+  name: string;
+  season: number;
+  week: number;
+  text: string;
+}
+
+export interface Loan {
+  owed: number;
+  /** Absolute week the loan is due (see absWeek). */
+  due: number;
+  shark: boolean;
 }
 
 export interface GameState {
@@ -155,6 +196,17 @@ export interface GameState {
   deductions: Record<string, number>;
   /** Press, board and transfer decisions waiting for the user. */
   pending: Decision[];
+  /** Added in step 4 (story layer); `migrate()` fills these too. */
+  adultContent: boolean;
+  managers: Record<string, Manager>;
+  /** Grudge 0-100 between each rival club and you. */
+  grudges: Record<string, number>;
+  moments: MomentRecord[];
+  chirps: Chirp[];
+  loan: Loan | null;
+  /** Absolute week each random event last fired (see absWeek). */
+  eventLog: Record<string, number>;
+  flags: Record<string, number>;
 }
 
 export interface LedgerRow {
@@ -182,7 +234,15 @@ export interface DecisionOption {
   hint: string;
   effects: MeterEffects;
   /** Extra engine action when picked. */
-  action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low';
+  action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low'
+    | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post';
+  /** Morale / fitness change for the decision's subject player. */
+  playerMorale?: number;
+  playerFitness?: number;
+  /** Change in grudge with the decision's rival club. */
+  grudge?: number;
+  /** Text posted to Chirpr when picked. */
+  post?: string;
   /** Media savvy check: chance the answer lands; on a miss `failEffects` apply instead. */
   mediaCheck?: boolean;
   failEffects?: MeterEffects;
@@ -190,7 +250,7 @@ export interface DecisionOption {
 
 export interface Decision {
   id: string;
-  kind: 'press' | 'board' | 'offer';
+  kind: 'press' | 'board' | 'offer' | 'event' | 'chirp';
   title: string;
   body: string;
   options: DecisionOption[];

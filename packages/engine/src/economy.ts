@@ -5,6 +5,7 @@
 import { DIFFICULTY } from './config';
 import { overall } from './positions';
 import { Rng } from './rng';
+import { absWeek, canMoment, chirp, ensureStory, recordMoment, takeLoan } from './story';
 import type {
   AgentType, BidResult, Club, Decision, DecisionOption, GameState, MarketEntry, MeterEffects, Player,
 } from './types';
@@ -17,12 +18,8 @@ const clone = <T>(x: T): T => structuredClone(x);
 const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const money = (v: number) => Math.round(v * 10) / 10;
 
-/** Stable 0-1 number from a string, so scout errors and agents do not reroll. */
-export function hash01(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return ((h >>> 0) % 100000) / 100000;
-}
+export { hash01 } from './hash';
+import { hash01 } from './hash';
 
 /** Fill fields added after v1 saves were made. */
 export function migrate(state: GameState): GameState {
@@ -30,6 +27,7 @@ export function migrate(state: GameState): GameState {
   s.finance ??= { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 };
   s.deductions ??= {};
   s.pending ??= [];
+  ensureStory(s);
   return s;
 }
 
@@ -121,6 +119,11 @@ export function makeBid(state: GameState, playerId: string, fee: number, wage: n
   }
   const demand = wageDemand(s, p);
   if (wage < demand) return { state, result: { status: 'player-refused', message: `${p.name}'s agent wants £${demand}K a week.` } };
+  if ((s.week === 4 || s.week === 22) && canMoment(s, 'fax') && rng.chance(0.05)) {
+    recordMoment(s, 'fax', `The ${p.name} deal collapses at the deadline. The paperwork was sent by fax-drone. The fax-drone flew into a pigeon.`);
+    s.rngState = rng.state;
+    return { state: s, result: { status: 'collapsed', message: 'THE FAX THAT NEVER CAME. The deadline-day paperwork did not arrive. Deal off.' } };
+  }
   if (agentOf(p) === 'Ghost' && rng.chance(0.1)) {
     s.rngState = rng.state;
     s.log.push(`Transfer collapsed: ${p.name}'s agent stopped answering. Nobody knows where he went.`);
@@ -316,6 +319,18 @@ export function resolveInPlace(s: GameState, rng: Rng, decisionId: string, optio
     else message = 'The room loved it.';
   }
   applyEffects(s, effects);
+  const subject = d.playerId ? s.players.find(x => x.id === d.playerId) : undefined;
+  if (opt.action === 'squad-fitness') {
+    for (const p of s.players.filter(x => x.clubId === s.userClubId)) p.fitness = clamp(p.fitness + (opt.playerFitness ?? 0));
+  } else if (subject) {
+    if (opt.playerFitness) subject.fitness = clamp(subject.fitness + opt.playerFitness);
+  }
+  if (subject && opt.playerMorale) subject.morale = clamp(subject.morale + opt.playerMorale);
+  if (opt.action === 'drop-player' && subject) subject.suspendedWeeks = Math.max(subject.suspendedWeeks, 1);
+  if (opt.grudge && d.fromClubId) s.grudges[d.fromClubId] = clamp((s.grudges[d.fromClubId] ?? 0) + opt.grudge);
+  if (opt.action === 'loan-shark') takeLoan(s, true);
+  if (opt.action === 'loan-bank') takeLoan(s, false);
+  if (opt.action === 'post' && opt.post) chirp(s, { author: s.gaffer.name, handle: '@TheGaffer', text: opt.post, kind: 'you', likes: Math.round(1000 + s.meters.fanMood * 400) });
   if (opt.action === 'accept-offer' && d.playerId && d.fromClubId && d.fee !== undefined) {
     const p = s.players.find(x => x.id === d.playerId);
     const buyer = s.clubs.find(c => c.id === d.fromClubId);

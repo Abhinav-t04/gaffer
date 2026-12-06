@@ -151,6 +151,13 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
             </tbody>
           </table>
         </div>
+        {game.loan && (
+          <div className="card" style={{ borderTop: '3px solid var(--red)' }}>
+            <h2>{game.loan.shark ? 'The man in the shiny tracksuit' : 'Bank loan'}</h2>
+            <span className="mono">Owe £{game.loan.owed}M · due in {Math.max(0, game.loan.due - ((game.season - 1) * 38 + game.week))} weeks</span>
+            <span className="muted" style={{ fontSize: 13 }}>Repaid automatically when due if your budget covers it.{game.loan.shark ? ' If not, the training ground gets “redecorated”.' : ' If not, late fees and an angry board.'}</span>
+          </div>
+        )}
         <div className="card">
           <h2>Transfers this season</h2>
           <span className="mono">Spent £{game.finance.seasonTransferSpend}M · Received £{game.finance.seasonTransferIncome}M</span>

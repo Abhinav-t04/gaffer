@@ -1,7 +1,8 @@
 import { DIFFICULTY, MATCH, costToReach } from './config';
 import { FREE_AGENT, SQUAD_MIN, applyFinances, autoResolve, boardTarget, expireContracts, generateWeekEvents, migrate, spendingCapUse } from './economy';
 import { CLUBS, generateLeague, makePlayer } from './generate';
-import { simulateMatch, triangle, type Side } from './match';
+import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
+import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
 import { FORMATIONS, pickEleven } from './positions';
 import { Rng } from './rng';
 import type {
@@ -78,9 +79,13 @@ export function newGame(opts: NewGameOptions): GameState {
     lossStreak: 0, weekEdge: 0, sacked: false, log: [`Season 1 begins. ${opts.gaffer.name} takes charge of ${clubs.find(c => c.id === userClubId)?.name}.`],
     finance: { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 },
     deductions: {}, pending: [],
+    adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
   };
+  ensureStory(state);
   // Draw week 1's decisions from a separate stream so they never shift the season's results.
-  generateWeekEvents(state, new Rng(opts.seed ^ 0x5eed));
+  const side = new Rng(opts.seed ^ 0x5eed);
+  generateWeekEvents(state, side);
+  generateStoryEvents(state, side, cfg.badEventShare);
   return state;
 }
 
@@ -140,7 +145,7 @@ const userSquad = (s: GameState) => s.players.filter(p => p.clubId === s.userClu
 
 /** Apply this week's chosen actions and focus. Returns a new state. */
 export function planWeek(state: GameState, actionIds: string[], focus: Focus = 'Balanced', opts: { adultContent?: boolean } = {}): GameState {
-  const s = clone(state);
+  const s = migrate(clone(state));
   const cfg = DIFFICULTY[s.difficulty];
   if (actionIds.length > cfg.actionsPerWeek) throw new Error(`Only ${cfg.actionsPerWeek} actions a week on ${s.difficulty}`);
   const rng = Rng.fromState(s.rngState);
@@ -148,7 +153,7 @@ export function planWeek(state: GameState, actionIds: string[], focus: Focus = '
   for (const id of actionIds) {
     const a = ACTIONS.find(x => x.id === id);
     if (!a) throw new Error(`Unknown action ${id}`);
-    if (a.adult && opts.adultContent === false) throw new Error(`${a.name} is off in Family-friendly mode`);
+    if (a.adult && (opts.adultContent === false || !s.adultContent)) throw new Error(`${a.name} is off in Family-friendly mode`);
     edge += a.edge;
     const fx = { ...a.effects };
     if (id === 'presser' && rng.chance(0.2)) { fx.confidence = -6; s.log.push('The hype press conference backfired. Chirpr is merciless.'); }
@@ -161,6 +166,7 @@ export function planWeek(state: GameState, actionIds: string[], focus: Focus = '
     if (id === 'nightout') {
       for (const p of userSquad(s)) if (rng.chance(0.4)) p.fitness = clamp(p.fitness - 15);
       s.log.push('Night out. 40% of the squad turn up to training wearing sunglasses.');
+      s.flags.nightOut = absWeek(s.season, s.week);
     }
   }
   edge += FOCUS_EDGE[focus];
@@ -200,8 +206,10 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
 
   for (const f of s.fixtures.filter(x => x.week === s.week)) {
     const isUser = f.home === s.userClubId || f.away === s.userClubId;
+    const setup = isUser ? setupUserMatch(s, f, rng) : undefined;
+    if (setup) notes.push(...setup.preNotes);
     const side = (id: string): Side => {
-      const tactic = { ...s.tactics[id]! };
+      const tactic = id === s.userClubId ? { ...s.tactics[id]! } : personalityTactic(s, id, { ...s.tactics[id]! });
       // Hard modes: rivals counter the style you lean on.
       if (cfg.rivalsAdapt && id !== s.userClubId && isUser) {
         const mine = s.tactics[s.userClubId]!.style;
@@ -211,11 +219,12 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       const isMe = id === s.userClubId;
       return {
         clubId: id, clubName: clubName(id), squad: s.players.filter(p => p.clubId === id), tactic,
-        edge: isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 : 0,
+        edge: isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) : 0,
         confidence: isMe ? s.meters.confidence : 60,
       };
     };
-    const r = simulateMatch(rng, side(f.home), side(f.away), { injuryMultiplier: isUser ? cfg.injuryMultiplier : 1, commentary: isUser });
+    const opts: MatchOptions = { injuryMultiplier: isUser ? cfg.injuryMultiplier : 1, commentary: isUser, ...(setup?.options ?? {}) };
+    const r = simulateMatch(rng, side(f.home), side(f.away), opts);
     f.homeGoals = r.homeGoals; f.awayGoals = r.awayGoals;
     results.push(r);
     if (isUser) userMatch = r;
@@ -256,6 +265,8 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     m.spirit = clamp(m.spirit + (60 - m.spirit) * 0.05);
     for (const p of userSquad(s)) p.morale = clamp(Math.round(p.morale + (m.spirit - p.morale) * 0.2));
     notes.push(`${clubName(userMatch.home)} ${userMatch.homeGoals}–${userMatch.awayGoals} ${clubName(userMatch.away)}`);
+    notes.push(...afterUserMatch(s, rng, userMatch, gp));
+    if (s.flags.fairytale === s.season) m.spirit = Math.max(70, m.spirit);
   }
 
   // Board judges league position against reputation once the table settles.
@@ -294,9 +305,17 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       notes.push(`Missed the board's target of ${target}. Trust −15.`);
     }
     s.gafferPoints += Math.round(100 * cfg.gafferPointsMultiplier);
+    const t2 = table(s).find(r => r.clubId === s.userClubId)!;
+    if (s.flags.invincibles === s.season && t2.lost === 0) {
+      s.gafferPoints += Math.round(500 * cfg.gafferPointsMultiplier);
+      notes.push('INVINCIBLES. A whole season unbeaten. +500 Gaffer Points.');
+    }
     notes.push(`Season ${s.season} survived. Final position: ${finalPos}.`);
   }
-  if (!s.sacked && s.week <= SEASON_WEEKS) generateWeekEvents(s, rng);
+  if (!s.sacked && s.week <= SEASON_WEEKS) {
+    generateWeekEvents(s, rng);
+    generateStoryEvents(s, rng, cfg.badEventShare);
+  }
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
   return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), results, position, sacked: s.sacked, notes } };
@@ -346,8 +365,10 @@ export function startNextSeason(state: GameState): GameState {
   s.weekEdge = 0;
   s.fixtures = makeFixtures(rng, s.clubs.map(c => c.id));
   for (const c of s.clubs) if (c.id !== s.userClubId) s.tactics[c.id] = aiTactic(rng, c, s.players.filter(p => p.clubId === c.id));
+  for (const k of Object.keys(s.grudges)) s.grudges[k] = Math.round((s.grudges[k] ?? 0) * 0.7);
   s.log.push(`Season ${s.season} begins.`);
   generateWeekEvents(s, rng);
+  generateStoryEvents(s, rng, DIFFICULTY[s.difficulty].badEventShare);
   s.rngState = rng.state;
   return s;
 }

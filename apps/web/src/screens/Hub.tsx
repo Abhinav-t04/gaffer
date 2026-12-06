@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, DIFFICULTY, SEASON_WEEKS, clubById, table, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, table, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 
 const FOCUS: { id: Focus; note: string }[] = [
@@ -38,10 +38,10 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
   const pos = t.findIndex(r => r.clubId === game.userClubId) + 1;
   const fx = nextFixture(game);
   const opp = fx ? clubById(game, fx.home === game.userClubId ? fx.away : fx.home) : undefined;
-  const actions = ACTIONS.filter(a => !(a.adult && settings.familyFriendly));
+  const actions = ACTIONS.filter(a => !(a.adult && (settings.familyFriendly || !game.adultContent)));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
   const seasonOver = game.week > SEASON_WEEKS;
-  const mustAnswer = game.pending.some(d => d.kind !== 'offer');
+  const mustAnswer = game.pending.some(d => d.kind === 'press' || d.kind === 'board' || d.kind === 'event');
 
   if (game.sacked) {
     return (
@@ -110,7 +110,11 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
             <span className="label">Week {game.week} of {SEASON_WEEKS} · {fx.home === game.userClubId ? 'Home' : 'Away'}</span>
             <h2>vs {opp.name}</h2>
-            <span className="muted">Their reputation {opp.rep} · yours {club.rep}</span>
+            <span className="muted">Their reputation {opp.rep} · yours {club.rep}{isDerby(fx.home, fx.away) ? ' · DERBY: cards ×2' : ''}</span>
+            {game.managers[opp.id] && (
+              <span style={{ fontSize: 14 }}>Manager: <strong>{game.managers[opp.id]!.name}</strong> <span className="muted">({game.managers[opp.id]!.personality})</span>{(game.grudges[opp.id] ?? 0) > 0 ? <span className="warn"> · grudge {Math.round(game.grudges[opp.id]!)}</span> : ''}</span>
+            )}
+            <span className="mono muted" style={{ fontSize: 12 }}>Referee {refereeFor(game, fx).name} · {weatherFor(game, fx)}</span>
             <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
             {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the press and the board first.</span>}
           </div>
@@ -142,14 +146,15 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
 
 function Decisions({ game, onResolve }: { game: GameState; onResolve: (id: string, option: number) => string }) {
   const [last, setLast] = useState('');
-  const tone = { press: 'var(--link)', board: 'var(--orange)', offer: 'var(--green)' } as const;
+  const tone = { press: 'var(--link)', board: 'var(--orange)', offer: 'var(--green)', event: 'var(--yellow)', chirp: '#7CC4FF' } as const;
+  const kindName = { press: 'Press conference', board: 'Board meeting', offer: 'Transfer offer', event: 'Event', chirp: 'Chirpr' } as const;
   return (
     <div className="card" style={{ borderTop: '3px solid var(--orange)' }}>
       <h2>Waiting on you</h2>
       {last && <span className="mono" style={{ fontSize: 13, color: 'var(--yellow)' }}>{last}</span>}
       {game.pending.map(d => (
         <div key={d.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="label" style={{ color: tone[d.kind] }}>{d.kind === 'press' ? 'Press conference' : d.kind === 'board' ? 'Board meeting' : 'Transfer offer'} · {d.title}</span>
+          <span className="label" style={{ color: tone[d.kind] }}>{kindName[d.kind]} · {d.title}</span>
           <span style={{ fontSize: 15 }}>{d.body}</span>
           <div className="grid g3">
             {d.options.map((o, i) => (
@@ -181,7 +186,8 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
   const hg = shown.filter(e => scoring.includes(e.kind) && e.side === 'home').length;
   const ag = shown.filter(e => scoring.includes(e.kind) && e.side === 'away').length;
   const done = minute >= 90;
-  const colour = (k: string) => (scoring.includes(k) ? 'var(--yellow)' : k === 'red' || k === 'injury' ? 'var(--red)' : k === 'yellow' ? 'var(--orange)' : 'var(--muted)');
+  const colour = (k: string) => (scoring.includes(k) || k === 'moment' ? 'var(--yellow)' : k === 'red' || k === 'injury' || k === 'disallowed' ? 'var(--red)' : k === 'yellow' ? 'var(--orange)' : k === 'talk' ? 'var(--link)' : 'var(--muted)');
+  const big = (k: string) => scoring.includes(k) || k === 'moment' || k === 'talk';
   return (
     <div className="row">
       <section className="grow">
@@ -197,7 +203,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           <h2>Live feed</h2>
           <div className="feed" aria-live="polite">
             {[...shown].reverse().map((e, i) => (
-              <div className="e" key={i}><span className="m" style={{ color: colour(e.kind) }}>{e.minute}'</span><span style={{ fontWeight: scoring.includes(e.kind) ? 700 : 400 }}>{e.text}</span></div>
+              <div className="e" key={i}><span className="m" style={{ color: colour(e.kind) }}>{e.minute}'</span><span style={{ fontWeight: big(e.kind) || e.momentId ? 700 : 400, color: e.momentId ? 'var(--yellow)' : undefined }}>{e.momentId ? '★ ' : ''}{e.text}</span></div>
             ))}
           </div>
         </div>
@@ -208,6 +214,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           <table><tbody>
             <tr><td className="n">{done ? m.homeXg : '–'}</td><td style={{ textAlign: 'center' }} className="muted">Expected goals{done ? '' : ' (at full time)'}</td><td className="n">{done ? m.awayXg : '–'}</td></tr>
           </tbody></table>
+          {m.referee && <span className="mono muted" style={{ fontSize: 12 }}>Referee {m.referee}{m.weather && m.weather !== 'Clear' ? ` · ${m.weather}` : ''}</span>}
           {!done && <button className="pill" onClick={() => setMinute(90)}>Skip to full time</button>}
           {done && <button className="btn" onClick={onDone}>Continue →</button>}
         </div>

@@ -124,7 +124,7 @@ export function SettingsScreen({ settings, setSettings, onNewCareer, ironman }: 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
             <div>
               <h2>Family-friendly mode</h2>
-              <span className="muted">Turns adult features into clean versions (the night out becomes unavailable for now). The numbers stay the same.</span>
+              <span className="muted">Turns adult features into clean versions: bleeped team talks, a strict bank instead of a loan shark, a nosy blogger instead of the Space Sultan, no night out. The numbers stay the same.</span>
             </div>
             <button className="pill" role="switch" aria-checked={settings.familyFriendly} aria-pressed={settings.familyFriendly}
               onClick={() => setSettings({ ...settings, familyFriendly: !settings.familyFriendly })}>

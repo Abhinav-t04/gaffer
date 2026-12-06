@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
+import { Chirpr, Moments } from './screens/Story';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
@@ -9,6 +10,7 @@ import { load, save, type Screen, type Session, type Settings } from './store';
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
   { id: 'table', label: 'Table' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
+  { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -24,12 +26,13 @@ export function App() {
 
   const go = (s: Screen) => setSession(x => ({ ...x, screen: s }));
   const setGame = (g: GameState, s: Screen = 'hub') => setSession(x => ({ ...x, game: g, screen: s }));
-  const setSettings = (st: Settings) => setSession(x => ({ ...x, settings: st }));
+  // The game keeps its own copy of the adult-content switch so the engine can swap content.
+  const setSettings = (st: Settings) => setSession(x => ({ ...x, settings: st, ...(x.game ? { game: { ...x.game, adultContent: !st.familyFriendly } } : {}) }));
   const newCareer = () => { setDraft(newDraft()); setSession({ settings, screen: 'creator' }); };
 
   if (!game || screen === 'creator' || screen === 'difficulty') {
     return screen === 'difficulty'
-      ? <DifficultyPick draft={draft} onBack={() => go('creator')} onStart={g => setGame(g)} />
+      ? <DifficultyPick draft={draft} onBack={() => go('creator')} onStart={g => setGame({ ...g, adultContent: !settings.familyFriendly })} />
       : <Creator draft={draft} setDraft={setDraft} onNext={() => go('difficulty')} />;
   }
 
@@ -66,6 +69,8 @@ export function App() {
       {screen === 'table' && <LeagueTable game={game} />}
       {screen === 'transfers' && <Transfers game={game} setGame={g => setGame(g, 'transfers')} />}
       {screen === 'finances' && <Finances game={game} setGame={g => setGame(g, 'finances')} />}
+      {screen === 'chirpr' && <Chirpr game={game} />}
+      {screen === 'moments' && <Moments game={game} />}
       {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman} />}
     </main>
   );

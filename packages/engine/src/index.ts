@@ -4,6 +4,7 @@ export { DIFFICULTY, MATCH, gafferPointCost, costToReach } from './config';
 export { CLUBS, generateLeague } from './generate';
 export { FORMATIONS, GROUP, positionFit, ratingAs, overall, pickEleven, unitStrength } from './positions';
 export { simulateMatch, triangle } from './match';
+export type { MatchOptions, HalfTimeResult } from './match';
 export {
   ACTIONS, BACKSTORY_BUILDS, SEASON_WEEKS, aiTactic, gafferSpend, makeFixtures, makeGaffer, newGame,
   planWeek, playWeek, startNextSeason, table, clubById,
@@ -14,3 +15,7 @@ export {
   marketPlayers, migrate, playerValue, releasePlayer, renewContract, resolveDecision, spendingCapUse, wageDemand,
   weeklyIncome, weeklyWages,
 } from './economy';
+export {
+  absWeek, canMoment, ensureStory, isDerby, personalityTactic, refereeFor, weatherFor, EVENTS, LEGENDS,
+} from './story';
+export { REFEREES, RIVALRIES } from './story-data';
