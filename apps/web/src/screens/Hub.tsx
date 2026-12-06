@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ACTIONS, DIFFICULTY, SEASON_WEEKS, clubById, table, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { SPEED_MS, type Settings } from '../store';
+
+const FOCUS: { id: Focus; note: string }[] = [
+  { id: 'Attack', note: 'More chances for both sides.' },
+  { id: 'Defence', note: 'Fewer goals at both ends.' },
+  { id: 'Fitness', note: '+5 fitness for the whole squad.' },
+  { id: 'Balanced', note: 'A small boost to everything.' },
+];
+
+function Meter({ name, value, suffix = '' }: { name: string; value: number; suffix?: string }) {
+  const colour = value < 40 ? 'var(--red)' : value < 60 ? 'var(--orange)' : 'var(--green)';
+  return (
+    <div className="card meter">
+      <span className="label">{name}</span>
+      <span className="v">{Math.round(value)}{suffix}</span>
+      <div className="bar"><span style={{ width: `${Math.max(0, Math.min(100, value))}%`, background: colour }} /></div>
+    </div>
+  );
+}
+
+export function nextFixture(g: GameState) {
+  return g.fixtures.find(f => f.week === g.week && (f.home === g.userClubId || f.away === g.userClubId));
+}
+
+export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer }: {
+  game: GameState; settings: Settings;
+  onPlay: (actionIds: string[], focus: Focus) => void;
+  onNextSeason: () => void; onNewCareer: () => void;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [focus, setFocus] = useState<Focus>('Balanced');
+  const cfg = DIFFICULTY[game.difficulty];
+  const club = clubById(game, game.userClubId)!;
+  const t = table(game);
+  const pos = t.findIndex(r => r.clubId === game.userClubId) + 1;
+  const fx = nextFixture(game);
+  const opp = fx ? clubById(game, fx.home === game.userClubId ? fx.away : fx.home) : undefined;
+  const actions = ACTIONS.filter(a => !(a.adult && settings.familyFriendly));
+  const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
+  const seasonOver = game.week > SEASON_WEEKS;
+
+  if (game.sacked) {
+    return (
+      <div className="card" style={{ borderTop: '3px solid var(--red)' }}>
+        <h1 className="bad">Sacked</h1>
+        <p>{game.log[game.log.length - 1]}</p>
+        <p className="muted">Season {game.season}, week {game.week - 1}. Finished {pos}th at the time. Gaffer Points kept: {game.gafferPoints}.</p>
+        <button className="btn" onClick={onNewCareer}>Start a new career</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="row">
+      <section className="grow">
+        <div className="grid g4">
+          <Meter name="Spirit" value={game.meters.spirit} />
+          <Meter name="Stamina (first XI)" value={game.meters.stamina} />
+          <Meter name="Confidence" value={game.meters.confidence} />
+          <Meter name="Board trust" value={game.meters.boardTrust} suffix="%" />
+        </div>
+
+        {seasonOver ? (
+          <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
+            <h1>Season {game.season} done</h1>
+            <p>{club.name} finished <strong>{pos}</strong>. Prize money and a new set of fixtures are waiting.</p>
+            <button className="btn" onClick={onNextSeason} style={{ alignSelf: 'flex-start' }}>Start season {game.season + 1} →</button>
+          </div>
+        ) : (
+          <>
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <h2>This week: pick {cfg.actionsPerWeek}</h2>
+                <span className="mono muted">{cfg.actionsPerWeek - picked.length} left</span>
+              </div>
+              <div className="grid g3">
+                {actions.map(a => {
+                  const on = picked.includes(a.id);
+                  const fx = Object.entries(a.effects).map(([k, v]) => (k === 'budget' ? `+£${v}M` : `${v! > 0 ? '+' : ''}${v} ${k}`)).join(' · ');
+                  return (
+                    <button key={a.id} className="choice" aria-pressed={on} onClick={() => toggle(a.id)}
+                      disabled={!on && picked.length >= cfg.actionsPerWeek}>
+                      <span className="t">{a.name}</span>
+                      <span className="d">{a.blurb}</span>
+                      <span className="mono" style={{ fontSize: 12 }}>{fx || '—'} · +{a.edge}% edge</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="card">
+              <h2>Pre-match focus</h2>
+              <div className="grid g4">
+                {FOCUS.map(f => <button key={f.id} className="pill" aria-pressed={focus === f.id} onClick={() => setFocus(f.id)}>{f.id}</button>)}
+              </div>
+              <span className="muted">{FOCUS.find(f => f.id === focus)?.note}</span>
+            </div>
+          </>
+        )}
+      </section>
+
+      <aside className="side">
+        {!seasonOver && fx && opp && (
+          <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
+            <span className="label">Week {game.week} of {SEASON_WEEKS} · {fx.home === game.userClubId ? 'Home' : 'Away'}</span>
+            <h2>vs {opp.name}</h2>
+            <span className="muted">Their reputation {opp.rep} · yours {club.rep}</span>
+            <button className="btn" onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
+          </div>
+        )}
+        <div className="card">
+          <h2>Table</h2>
+          <table>
+            <tbody>
+              {t.slice(0, 8).map((r, i) => (
+                <tr key={r.clubId} className={r.clubId === game.userClubId ? 'me' : ''}>
+                  <td className="mono muted">{i + 1}</td><td>{clubById(game, r.clubId)?.name}</td>
+                  <td className="n muted">{r.gf - r.ga > 0 ? '+' : ''}{r.gf - r.ga}</td><td className="n">{r.points}</td>
+                </tr>
+              ))}
+              {pos > 8 && (
+                <tr className="me"><td className="mono">{pos}</td><td>{club.name}</td><td className="n">{(t[pos - 1]!.gf - t[pos - 1]!.ga)}</td><td className="n">{t[pos - 1]!.points}</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="card">
+          <h2>Inbox</h2>
+          {game.log.slice(-5).reverse().map((l, i) => <div key={i} style={{ borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 14 }}>{l}</div>)}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+export function Matchday({ game, report, settings, onDone }: { game: GameState; report: WeekReport; settings: Settings; onDone: () => void }) {
+  const m = report.userMatch;
+  const delay = SPEED_MS[settings.matchSpeed];
+  const [minute, setMinute] = useState(delay === 0 ? 90 : 0);
+  useEffect(() => {
+    if (minute >= 90 || delay === 0) return;
+    const id = window.setTimeout(() => setMinute(x => x + 1), delay);
+    return () => window.clearTimeout(id);
+  }, [minute, delay]);
+  const name = (id: string) => clubById(game, id)?.name ?? id;
+  const shown = useMemo(() => (m ? m.events.filter(e => e.minute <= minute) : []), [m, minute]);
+  if (!m) return <div className="card"><p>No match for you this week.</p><button className="btn" onClick={onDone}>Continue</button></div>;
+  const scoring = ['goal', 'penalty-goal', 'own-goal', 'howler'];
+  const hg = shown.filter(e => scoring.includes(e.kind) && e.side === 'home').length;
+  const ag = shown.filter(e => scoring.includes(e.kind) && e.side === 'away').length;
+  const done = minute >= 90;
+  const colour = (k: string) => (scoring.includes(k) ? 'var(--yellow)' : k === 'red' || k === 'injury' ? 'var(--red)' : k === 'yellow' ? 'var(--orange)' : 'var(--muted)');
+  return (
+    <div className="row">
+      <section className="grow">
+        <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h2 style={{ flex: '1 1 200px' }}>{name(m.home)}</h2>
+          <div style={{ textAlign: 'center' }}>
+            <div className="score" aria-live="polite">{hg} – {ag}</div>
+            <span className="mono" style={{ color: done ? 'var(--muted)' : 'var(--green)' }}>{done ? 'FULL TIME' : `● LIVE ${minute}'`}</span>
+          </div>
+          <h2 style={{ flex: '1 1 200px', textAlign: 'right' }}>{name(m.away)}</h2>
+        </div>
+        <div className="card">
+          <h2>Live feed</h2>
+          <div className="feed" aria-live="polite">
+            {[...shown].reverse().map((e, i) => (
+              <div className="e" key={i}><span className="m" style={{ color: colour(e.kind) }}>{e.minute}'</span><span style={{ fontWeight: scoring.includes(e.kind) ? 700 : 400 }}>{e.text}</span></div>
+            ))}
+          </div>
+        </div>
+      </section>
+      <aside className="side">
+        <div className="card">
+          <h2>Stats</h2>
+          <table><tbody>
+            <tr><td className="n">{done ? m.homeXg : '–'}</td><td style={{ textAlign: 'center' }} className="muted">Expected goals{done ? '' : ' (at full time)'}</td><td className="n">{done ? m.awayXg : '–'}</td></tr>
+          </tbody></table>
+          {!done && <button className="pill" onClick={() => setMinute(90)}>Skip to full time</button>}
+          {done && <button className="btn" onClick={onDone}>Continue →</button>}
+        </div>
+        {done && (
+          <div className="card">
+            <h2>Around the league</h2>
+            {report.results.filter(r => r !== m).map((r, i) => (
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+                <span>{name(r.home)}</span><span className="mono">{r.homeGoals}–{r.awayGoals}</span><span style={{ textAlign: 'right' }}>{name(r.away)}</span>
+              </div>
+            ))}
+            {report.notes.filter(n => /Sacked|survived/.test(n)).map((n, i) => <div key={i} className="banner">{n}</div>)}
+          </div>
+        )}
+      </aside>
+    </div>
+  );
+}

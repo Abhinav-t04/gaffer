@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { DIFFICULTY, clubById, planWeek, playWeek, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
+import { Hub, Matchday } from './screens/Hub';
+import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
+import { load, save, type Screen, type Session, type Settings } from './store';
+
+const TABS: { id: Screen; label: string }[] = [
+  { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
+  { id: 'table', label: 'Table' }, { id: 'settings', label: 'Settings' },
+];
+
+export function App() {
+  const [session, setSession] = useState<Session>(() => {
+    const saved = load();
+    return { ...(saved.game ? { game: saved.game } : {}), settings: saved.settings, screen: saved.game ? 'hub' : 'creator' };
+  });
+  const [draft, setDraft] = useState<Draft>(newDraft);
+  const { game, settings, screen, report } = session;
+
+  useEffect(() => { save({ ...(game ? { game } : {}), settings }); }, [game, settings]);
+
+  const go = (s: Screen) => setSession(x => ({ ...x, screen: s }));
+  const setGame = (g: GameState, s: Screen = 'hub') => setSession(x => ({ ...x, game: g, screen: s }));
+  const setSettings = (st: Settings) => setSession(x => ({ ...x, settings: st }));
+  const newCareer = () => { setDraft(newDraft()); setSession({ settings, screen: 'creator' }); };
+
+  if (!game || screen === 'creator' || screen === 'difficulty') {
+    return screen === 'difficulty'
+      ? <DifficultyPick draft={draft} onBack={() => go('creator')} onStart={g => setGame(g)} />
+      : <Creator draft={draft} setDraft={setDraft} onNext={() => go('difficulty')} />;
+  }
+
+  const club = clubById(game, game.userClubId)!;
+  const play = (ids: string[], focus: Focus) => {
+    const planned = planWeek(game, ids, focus, { adultContent: !settings.familyFriendly });
+    const { state, report: r } = playWeek(planned);
+    setSession(x => ({ ...x, game: state, report: r, screen: 'matchday' }));
+  };
+
+  return (
+    <main className="app">
+      <header className="topbar">
+        <div>
+          <div className="brand">Gaffer</div>
+          <span className="label">{club.name} · {game.gaffer.name} · {game.difficulty} · Season {game.season} · seed {game.seed}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }} className="mono">
+          <span><span className="label">Budget </span>£{club.budget}M</span>
+          <span><span className="label">Gaffer Points </span>{game.gafferPoints}</span>
+          <span><span className="label">Fans </span>{Math.round(game.meters.fanMood)}</span>
+        </div>
+      </header>
+      {screen !== 'matchday' && (
+        <nav className="nav" aria-label="Sections">
+          {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}
+        </nav>
+      )}
+      {screen === 'hub' && <Hub game={game} settings={settings} onPlay={play} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
+      {screen === 'matchday' && report && <Matchday game={game} report={report} settings={settings} onDone={() => go('hub')} />}
+      {screen === 'squad' && <Squad game={game} />}
+      {screen === 'tactics' && <Tactics game={game} onChange={(t: Tactic) => setGame({ ...game, tactics: { ...game.tactics, [game.userClubId]: t } }, 'tactics')} />}
+      {screen === 'table' && <LeagueTable game={game} />}
+      {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman} />}
+    </main>
+  );
+}

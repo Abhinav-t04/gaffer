@@ -1,0 +1,12 @@
+{
+  "name": "@gaffer/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "harness": "tsx scripts/harness.ts"
+  }
+}

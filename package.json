@@ -1,0 +1,23 @@
+{
+  "name": "gaffer",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A comic text football manager game set in 2089.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test -w @gaffer/engine",
+    "typecheck": "npm run typecheck -w @gaffer/engine && npm run typecheck -w @gaffer/web",
+    "harness": "npm run harness -w @gaffer/engine",
+    "dev": "npm run dev -w @gaffer/web",
+    "build": "npm run build -w @gaffer/web"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
