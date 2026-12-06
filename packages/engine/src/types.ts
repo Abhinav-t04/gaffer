@@ -207,6 +207,48 @@ export interface GameState {
   /** Absolute week each random event last fired (see absWeek). */
   eventLog: Record<string, number>;
   flags: Record<string, number>;
+  /** Added in step 5 (casino and Backroom); `migrate()` fills it. */
+  dark: DarkState;
+}
+
+export interface Card { r: string; s: string }
+
+export interface BlackjackHand {
+  player: Card[];
+  dealer: Card[];
+  stake: number;
+  done: boolean;
+  message: string;
+}
+
+export interface Investigation {
+  weeksLeft: number;
+  /** Multiplier on Evidence when it closes (cooperate 0.75, failed stonewall 1.25). */
+  mult: number;
+  /** Steps knocked off the sanction (cooperating). */
+  lighter: number;
+  openedAbs: number;
+}
+
+export interface DarkState {
+  /** How hard people are looking, 0-100. Falls by 3 a week. */
+  heat: number;
+  /** What investigators would find. Falls by 1 every 6 weeks. */
+  evidence: number;
+  /** Spending Watchdog flags this season (casino). */
+  watchdogFlags: number;
+  /** Casino profit or loss this season, £M. */
+  casinoNet: number;
+  /** Worst casino position this season, £M (board trust falls per new £1M down). */
+  casinoWorst: number;
+  investigation: Investigation | null;
+  /** Backroom deals done this week and their effect on your next match. */
+  week: { deals: string[]; edge: number; ownBet?: { stake: number; odds: number } };
+  lastDealAbs: number;
+  ownBetEver: boolean;
+  /** Absolute week a transfer ban ends. */
+  transferBanUntil: number;
+  blackjack: BlackjackHand | null;
 }
 
 export interface LedgerRow {
@@ -235,7 +277,8 @@ export interface DecisionOption {
   effects: MeterEffects;
   /** Extra engine action when picked. */
   action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low'
-    | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post';
+    | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post'
+    | 'cooperate' | 'stonewall' | 'destroy' | 'blame' | 'report-fix' | 'ignore-fix';
   /** Morale / fitness change for the decision's subject player. */
   playerMorale?: number;
   playerFitness?: number;
@@ -250,7 +293,7 @@ export interface DecisionOption {
 
 export interface Decision {
   id: string;
-  kind: 'press' | 'board' | 'offer' | 'event' | 'chirp';
+  kind: 'press' | 'board' | 'offer' | 'event' | 'chirp' | 'investigation';
   title: string;
   body: string;
   options: DecisionOption[];

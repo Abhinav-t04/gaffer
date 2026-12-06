@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
 import { Chirpr, Moments } from './screens/Story';
+import { Backroom, Casino } from './screens/Dark';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
@@ -10,7 +11,8 @@ import { load, save, type Screen, type Session, type Settings } from './store';
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
   { id: 'table', label: 'Table' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
-  { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' },
+  { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' }, { id: 'casino', label: 'Casino' },
+  { id: 'backroom', label: 'Backroom' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -71,6 +73,8 @@ export function App() {
       {screen === 'finances' && <Finances game={game} setGame={g => setGame(g, 'finances')} />}
       {screen === 'chirpr' && <Chirpr game={game} />}
       {screen === 'moments' && <Moments game={game} />}
+      {screen === 'casino' && <Casino game={game} setGame={g => setGame(g, 'casino')} />}
+      {screen === 'backroom' && <Backroom game={game} setGame={g => setGame(g, 'backroom')} />}
       {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman} />}
     </main>
   );

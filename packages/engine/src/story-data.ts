@@ -38,6 +38,7 @@ export const LEGENDS: Record<string, { name: string; inspired: string }> = {
   fax: { name: 'The Fax That Never Came', inspired: 'Deadline-day paperwork failure, 2015' },
   pizza: { name: 'Pizza in the Tunnel', inspired: 'Post-derby tunnel food fight, 2004' },
   'cold-wet-night': { name: 'The Cold Wet Night', inspired: '“Can he do it on a cold, rainy night?”' },
+  calciopolice: { name: 'Calciopolice', inspired: 'League-wide match-fixing scandal, 2006' },
 };
 
 // ---------- Random events ----------

@@ -19,3 +19,9 @@ export {
   absWeek, canMoment, ensureStory, isDerby, personalityTactic, refereeFor, weatherFor, EVENTS, LEGENDS,
 } from './story';
 export { REFEREES, RIVALRIES } from './story-data';
+export {
+  RED_NUMBERS, RTP, SANCTIONS, SLOT_THREE, SLOT_TWO, SLOT_WEIGHTS, STAKES, backroomDeals, blackjackDeal, blackjackDouble,
+  blackjackHit, blackjackStand, doDeal, handTotal, isTransferBanned, nextUserFixture, playRocket, playRoulette, playSlots,
+  refereeIntegrity, roulettePays, rouletteWins, sanctionStep, slotPayout, slotRtp,
+} from './dark';
+export type { RouletteBet, SlotSymbol, DealInfo, CasinoResult } from './dark';

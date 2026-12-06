@@ -5,7 +5,8 @@
 import { DIFFICULTY } from './config';
 import { overall } from './positions';
 import { Rng } from './rng';
-import { absWeek, canMoment, chirp, ensureStory, recordMoment, takeLoan } from './story';
+import { canMoment, chirp, ensureStory, recordMoment, takeLoan } from './story';
+import { applyInvestigationAction, applyRivalFixAction, ensureDark, isTransferBanned } from './dark';
 import type {
   AgentType, BidResult, Club, Decision, DecisionOption, GameState, MarketEntry, MeterEffects, Player,
 } from './types';
@@ -28,6 +29,7 @@ export function migrate(state: GameState): GameState {
   s.deductions ??= {};
   s.pending ??= [];
   ensureStory(s);
+  ensureDark(s);
   return s;
 }
 
@@ -104,6 +106,7 @@ export function makeBid(state: GameState, playerId: string, fee: number, wage: n
   const s = migrate(clone(state));
   const p = s.players.find(x => x.id === playerId);
   if (!p || p.clubId === s.userClubId) throw new Error('Unknown player');
+  if (isTransferBanned(s)) return { state, result: { status: 'closed', message: 'You are under a transfer ban. The Backroom has consequences.' } };
   if (!isWindowOpen(s) && p.clubId !== FREE_AGENT) return { state, result: { status: 'closed', message: 'The transfer window is shut. Free agents only.' } };
   const user = s.clubs.find(c => c.id === s.userClubId)!;
   if (s.players.filter(x => x.clubId === s.userClubId).length >= SQUAD_MAX) return { state, result: { status: 'rejected', message: `Squad is full (${SQUAD_MAX}). Sell or release someone first.` } };
@@ -313,11 +316,15 @@ export function resolveInPlace(s: GameState, rng: Rng, decisionId: string, optio
   s.pending = s.pending.filter(x => x !== d);
   let effects: MeterEffects = opt.effects;
   let message = opt.label;
+  let mediaOk = true;
   if (opt.mediaCheck) {
     const p = clamp(0.5 + (s.gaffer.stats.media - 50) / 100, 0.15, 0.9);
-    if (!rng.chance(p) && opt.failEffects) { effects = opt.failEffects; message = 'It came out wrong. Chirpr is roasting you.'; }
+    mediaOk = rng.chance(p);
+    if (!mediaOk && opt.failEffects) { effects = opt.failEffects; message = 'It came out wrong. Chirpr is roasting you.'; }
     else message = 'The room loved it.';
   }
+  if (opt.action && ['cooperate', 'stonewall', 'destroy', 'blame'].includes(opt.action)) message = applyInvestigationAction(s, rng, opt.action, mediaOk);
+  if (opt.action === 'report-fix' || opt.action === 'ignore-fix') message = applyRivalFixAction(s, rng, opt.action);
   applyEffects(s, effects);
   const subject = d.playerId ? s.players.find(x => x.id === d.playerId) : undefined;
   if (opt.action === 'squad-fitness') {

@@ -5,6 +5,7 @@
  *
  *   npm run harness            # 1,000 seasons per difficulty and style
  *   npm run harness -- 200     # quicker run
+ *   npm run harness -- 200 Gaffer   # one difficulty
  */
 import {
   DIFFICULTY, SEASON_WEEKS, makeGaffer, newGame, planWeek, playWeek, table,
@@ -46,7 +47,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 console.log(`Gaffer balancing harness: ${n} seasons per difficulty and style (Manchester Untied, reputation 5th)\n`);
 console.log('| Difficulty | Style | Sacked in season 1 | Sacked before week 17 | Avg finish (survivors) | Gaffer Points earned |');
 console.log('| --- | --- | --- | --- | --- | --- |');
-for (const d of Object.keys(DIFFICULTY) as Difficulty[]) {
+for (const d of (process.argv[3] ? [process.argv[3]] : Object.keys(DIFFICULTY)) as Difficulty[]) {
   for (const style of ['average', 'good'] as Style[]) {
     let sacked = 0, early = 0, posSum = 0, posN = 0, gp = 0;
     for (let i = 0; i < n; i++) {

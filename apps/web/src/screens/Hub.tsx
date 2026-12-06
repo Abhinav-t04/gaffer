@@ -41,7 +41,7 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
   const actions = ACTIONS.filter(a => !(a.adult && (settings.familyFriendly || !game.adultContent)));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
   const seasonOver = game.week > SEASON_WEEKS;
-  const mustAnswer = game.pending.some(d => d.kind === 'press' || d.kind === 'board' || d.kind === 'event');
+  const mustAnswer = game.pending.some(d => d.kind === 'press' || d.kind === 'board' || d.kind === 'event' || d.kind === 'investigation');
 
   if (game.sacked) {
     return (
@@ -116,7 +116,7 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
             )}
             <span className="mono muted" style={{ fontSize: 12 }}>Referee {refereeFor(game, fx).name} · {weatherFor(game, fx)}</span>
             <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
-            {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the press and the board first.</span>}
+            {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the decisions waiting on you first.</span>}
           </div>
         )}
         <div className="card">
@@ -146,8 +146,8 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
 
 function Decisions({ game, onResolve }: { game: GameState; onResolve: (id: string, option: number) => string }) {
   const [last, setLast] = useState('');
-  const tone = { press: 'var(--link)', board: 'var(--orange)', offer: 'var(--green)', event: 'var(--yellow)', chirp: '#7CC4FF' } as const;
-  const kindName = { press: 'Press conference', board: 'Board meeting', offer: 'Transfer offer', event: 'Event', chirp: 'Chirpr' } as const;
+  const tone = { press: 'var(--link)', board: 'var(--orange)', offer: 'var(--green)', event: 'var(--yellow)', chirp: '#7CC4FF', investigation: 'var(--red)' } as const;
+  const kindName = { press: 'Press conference', board: 'Board meeting', offer: 'Transfer offer', event: 'Event', chirp: 'Chirpr', investigation: 'Investigation' } as const;
   return (
     <div className="card" style={{ borderTop: '3px solid var(--orange)' }}>
       <h2>Waiting on you</h2>

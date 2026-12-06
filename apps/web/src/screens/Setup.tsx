@@ -21,7 +21,7 @@ const BACKSTORIES: { id: Backstory; passive: string }[] = [
   { id: 'Ex-pro', passive: 'Players respect you: +5 Spirit at the start.' },
   { id: 'Laptop tactician', passive: 'xG whisperer: see expected goals live.' },
   { id: 'Influencer', passive: 'Fan mood never drops below 40.' },
-  { id: 'Ex-accountant', passive: 'Wages −5% at every club.' },
+  { id: 'Ex-accountant', passive: 'Wages −5%, and the casino Watchdog flags you half as often.' },
 ];
 
 export interface Draft { name: string; backstory: Backstory; stats: number[] }

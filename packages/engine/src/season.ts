@@ -2,6 +2,7 @@ import { DIFFICULTY, MATCH, costToReach } from './config';
 import { FREE_AGENT, SQUAD_MIN, applyFinances, autoResolve, boardTarget, expireContracts, generateWeekEvents, migrate, spendingCapUse } from './economy';
 import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
+import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
 import { FORMATIONS, pickEleven } from './positions';
 import { Rng } from './rng';
@@ -80,12 +81,14 @@ export function newGame(opts: NewGameOptions): GameState {
     finance: { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 },
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
+    dark: emptyDark(),
   };
   ensureStory(state);
   // Draw week 1's decisions from a separate stream so they never shift the season's results.
   const side = new Rng(opts.seed ^ 0x5eed);
   generateWeekEvents(state, side);
   generateStoryEvents(state, side, cfg.badEventShare);
+  generateDarkEvents(state, side);
   return state;
 }
 
@@ -219,7 +222,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       const isMe = id === s.userClubId;
       return {
         clubId: id, clubName: clubName(id), squad: s.players.filter(p => p.clubId === id), tactic,
-        edge: isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) : 0,
+        edge: isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge : 0,
         confidence: isMe ? s.meters.confidence : 60,
       };
     };
@@ -266,6 +269,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     for (const p of userSquad(s)) p.morale = clamp(Math.round(p.morale + (m.spirit - p.morale) * 0.2));
     notes.push(`${clubName(userMatch.home)} ${userMatch.homeGoals}–${userMatch.awayGoals} ${clubName(userMatch.away)}`);
     notes.push(...afterUserMatch(s, rng, userMatch, gp));
+    notes.push(...backroomWeek(s, rng, mine > theirs));
     if (s.flags.fairytale === s.season) m.spirit = Math.max(70, m.spirit);
   }
 
@@ -291,6 +295,11 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   s.week++;
   s.weekEdge = 0;
   if (s.week > SEASON_WEEKS && !s.sacked) {
+    if (s.dark.watchdogFlags > 0) {
+      const pts = 3 * s.dark.watchdogFlags;
+      s.deductions[s.userClubId] = (s.deductions[s.userClubId] ?? 0) + pts;
+      notes.push(`Spending Watchdog: ${s.dark.watchdogFlags} casino flag${s.dark.watchdogFlags === 1 ? '' : 's'}, ${pts} points deducted.`);
+    }
     // Spending cap: 3 points off for every 5% over.
     const cap = spendingCapUse(s);
     if (cap > 100) {
@@ -315,6 +324,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   if (!s.sacked && s.week <= SEASON_WEEKS) {
     generateWeekEvents(s, rng);
     generateStoryEvents(s, rng, cfg.badEventShare);
+    generateDarkEvents(s, rng);
   }
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
@@ -368,7 +378,9 @@ export function startNextSeason(state: GameState): GameState {
   for (const k of Object.keys(s.grudges)) s.grudges[k] = Math.round((s.grudges[k] ?? 0) * 0.7);
   s.log.push(`Season ${s.season} begins.`);
   generateWeekEvents(s, rng);
+  s.dark.watchdogFlags = 0; s.dark.casinoNet = 0; s.dark.casinoWorst = 0; s.dark.blackjack = null;
   generateStoryEvents(s, rng, DIFFICULTY[s.difficulty].badEventShare);
+  generateDarkEvents(s, rng);
   s.rngState = rng.state;
   return s;
 }
