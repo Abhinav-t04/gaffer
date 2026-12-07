@@ -3,6 +3,7 @@ import { FREE_AGENT, SQUAD_MIN, applyFinances, autoResolve, boardTarget, expireC
 import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
+import { recordSeason } from './legacy';
 import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
 import { FORMATIONS, pickEleven } from './positions';
 import { Rng } from './rng';
@@ -81,7 +82,7 @@ export function newGame(opts: NewGameOptions): GameState {
     finance: { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 },
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
-    dark: emptyDark(),
+    dark: emptyDark(), career: [],
   };
   ensureStory(state);
   // Draw week 1's decisions from a separate stream so they never shift the season's results.
@@ -320,6 +321,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       notes.push('INVINCIBLES. A whole season unbeaten. +500 Gaffer Points.');
     }
     notes.push(`Season ${s.season} survived. Final position: ${finalPos}.`);
+    recordSeason(s);
   }
   if (!s.sacked && s.week <= SEASON_WEEKS) {
     generateWeekEvents(s, rng);
@@ -339,6 +341,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
 export function startNextSeason(state: GameState): GameState {
   if (state.sacked) throw new Error('You have been sacked. Start a new career.');
   if (state.week <= SEASON_WEEKS) throw new Error('The season is not over yet');
+  if (state.flags?.retired) throw new Error('You have retired.');
   const s = migrate(clone(state));
   const rng = Rng.fromState(s.rngState);
   const final = table(s);

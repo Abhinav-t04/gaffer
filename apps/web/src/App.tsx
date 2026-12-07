@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
 import { Chirpr, Moments } from './screens/Story';
 import { Backroom, Casino } from './screens/Dark';
+import { Legacy } from './screens/Legacy';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
@@ -12,7 +13,7 @@ const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
   { id: 'table', label: 'Table' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
   { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' }, { id: 'casino', label: 'Casino' },
-  { id: 'backroom', label: 'Backroom' },
+  { id: 'backroom', label: 'Backroom' }, { id: 'career', label: 'Career' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -39,6 +40,7 @@ export function App() {
   }
 
   const club = clubById(game, game.userClubId)!;
+  const over = game.sacked || !!game.flags?.retired;
   const play = (ids: string[], focus: Focus) => {
     const planned = planWeek(game, ids, focus, { adultContent: !settings.familyFriendly });
     const { state, report: r } = playWeek(planned);
@@ -63,7 +65,10 @@ export function App() {
           {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>
       )}
-      {screen === 'hub' && <Hub game={game} settings={settings} onPlay={play}
+      {(screen === 'career' || (screen === 'hub' && over)) && <Legacy game={game} onNewCareer={newCareer} />}
+      {screen === 'hub' && !over && <Hub game={game} settings={settings} onPlay={play}
+        onRetire={() => setGame(retire(game))}
+        onTutorial={step => setSettings({ ...settings, tutorialStep: step })}
         onResolve={(id, i) => { const r = resolveDecision(game, id, i); setGame(r.state); return r.message; }} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
       {screen === 'matchday' && report && <Matchday game={game} report={report} settings={settings} onDone={() => go('hub')} />}
       {screen === 'squad' && <Squad game={game} />}
@@ -75,7 +80,8 @@ export function App() {
       {screen === 'moments' && <Moments game={game} />}
       {screen === 'casino' && <Casino game={game} setGame={g => setGame(g, 'casino')} />}
       {screen === 'backroom' && <Backroom game={game} setGame={g => setGame(g, 'backroom')} />}
-      {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman} />}
+      {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman}
+        game={game} onImport={g => setGame(migrate(g))} />}
     </main>
   );
 }

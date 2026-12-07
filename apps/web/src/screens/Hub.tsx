@@ -24,8 +24,34 @@ export function nextFixture(g: GameState) {
   return g.fixtures.find(f => f.week === g.week && (f.home === g.userClubId || f.away === g.userClubId));
 }
 
-export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResolve }: {
+const BRIEFING = [
+  { t: 'Welcome, gaffer', b: 'I am the Owner AI. Each week you pick a few actions, choose a focus, then play the match. Spirit, Stamina and Confidence decide how well the team plays. Board trust decides whether you keep your job.' },
+  { t: 'Answer what is waiting', b: 'Press conferences, board meetings and random events appear under “Waiting on you”. Answer them before matchday. Bold answers depend on your Media savvy.' },
+  { t: 'Watch the legs', b: 'Stamina is the fitness of your first XI. Double sessions win matches and tire players. Recovery pods and the Fitness focus bring them back.' },
+  { t: 'Shape and signings', b: 'Tactics sets your formation, style and instructions. Press beats Possession, Possession beats Counter, Counter beats Press. Transfers opens in weeks 1–4 and 19–22.' },
+  { t: 'Temptation', b: 'The Casino and the Backroom can win you money and matches. Both have real odds and real punishments: board trust, league points, even a ban. I am watching. I am always watching.' },
+];
+
+function Briefing({ step, onNext, onSkip }: { step: number; onNext: () => void; onSkip: () => void }) {
+  const b = BRIEFING[step];
+  if (!b) return null;
+  return (
+    <div className="card" style={{ borderTop: '3px solid #7CC4FF' }} role="region" aria-label="Owner AI briefing">
+      <span className="label" style={{ color: '#7CC4FF' }}>Owner AI briefing · {step + 1} of {BRIEFING.length}</span>
+      <h2>{b.t}</h2>
+      <span style={{ fontSize: 15, lineHeight: 1.5 }}>{b.b}</span>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn" onClick={onNext}>{step + 1 < BRIEFING.length ? 'Next' : 'Got it'}</button>
+        <button className="pill" onClick={onSkip}>Skip briefing</button>
+      </div>
+    </div>
+  );
+}
+
+export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResolve, onRetire, onTutorial }: {
   game: GameState; settings: Settings;
+  onRetire: () => void;
+  onTutorial: (step: number) => void;
   onResolve: (id: string, option: number) => string;
   onPlay: (actionIds: string[], focus: Focus) => void;
   onNextSeason: () => void; onNewCareer: () => void;
@@ -43,20 +69,14 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
   const seasonOver = game.week > SEASON_WEEKS;
   const mustAnswer = game.pending.some(d => d.kind === 'press' || d.kind === 'board' || d.kind === 'event' || d.kind === 'investigation');
 
-  if (game.sacked) {
-    return (
-      <div className="card" style={{ borderTop: '3px solid var(--red)' }}>
-        <h1 className="bad">Sacked</h1>
-        <p>{game.log[game.log.length - 1]}</p>
-        <p className="muted">Season {game.season}, week {game.week - 1}. Finished {pos}th at the time. Gaffer Points kept: {game.gafferPoints}.</p>
-        <button className="btn" onClick={onNewCareer}>Start a new career</button>
-      </div>
-    );
-  }
+  void onNewCareer;
 
   return (
     <div className="row">
       <section className="grow">
+        {settings.tutorialStep < BRIEFING.length && game.season === 1 && (
+          <Briefing step={settings.tutorialStep} onNext={() => onTutorial(settings.tutorialStep + 1)} onSkip={() => onTutorial(BRIEFING.length)} />
+        )}
         <div className="grid g4">
           <Meter name="Spirit" value={game.meters.spirit} />
           <Meter name="Stamina (first XI)" value={game.meters.stamina} />
@@ -70,7 +90,10 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
             <h1>Season {game.season} done</h1>
             <p>{club.name} finished <strong>{pos}</strong>. Prize money and a new set of fixtures are waiting.</p>
-            <button className="btn" onClick={onNextSeason} style={{ alignSelf: 'flex-start' }}>Start season {game.season + 1} →</button>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={onNextSeason}>Start season {game.season + 1} →</button>
+              <button className="btn ghost" onClick={onRetire}>Retire and see your legacy</button>
+            </div>
           </div>
         ) : (
           <>
@@ -201,7 +224,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
         </div>
         <div className="card">
           <h2>Live feed</h2>
-          <div className="feed" aria-live="polite">
+          <div className="feed">
             {[...shown].reverse().map((e, i) => (
               <div className="e" key={i}><span className="m" style={{ color: colour(e.kind) }}>{e.minute}'</span><span style={{ fontWeight: big(e.kind) || e.momentId ? 700 : 400, color: e.momentId ? 'var(--yellow)' : undefined }}>{e.momentId ? '★ ' : ''}{e.text}</span></div>
             ))}

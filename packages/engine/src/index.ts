@@ -25,3 +25,5 @@ export {
   refereeIntegrity, roulettePays, rouletteWins, sanctionStep, slotPayout, slotRtp,
 } from './dark';
 export type { RouletteBet, SlotSymbol, DealInfo, CasinoResult } from './dark';
+export { careerSummary, recordSeason, retire, seasonScore } from './legacy';
+export type { CareerSummary } from './legacy';

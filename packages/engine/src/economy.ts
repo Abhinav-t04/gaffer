@@ -30,6 +30,7 @@ export function migrate(state: GameState): GameState {
   s.pending ??= [];
   ensureStory(s);
   ensureDark(s);
+  s.career ??= [];
   return s;
 }
 

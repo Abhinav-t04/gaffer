@@ -209,6 +209,20 @@ export interface GameState {
   flags: Record<string, number>;
   /** Added in step 5 (casino and Backroom); `migrate()` fills it. */
   dark: DarkState;
+  /** Added in step 6: one row per finished season. */
+  career: CareerSeason[];
+}
+
+export interface CareerSeason {
+  season: number;
+  clubId: string;
+  position: number;
+  points: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
 }
 
 export interface Card { r: string; s: string }

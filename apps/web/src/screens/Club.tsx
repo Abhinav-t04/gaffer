@@ -115,8 +115,30 @@ export function LeagueTable({ game }: { game: GameState }) {
   );
 }
 
-export function SettingsScreen({ settings, setSettings, onNewCareer, ironman }: { settings: Settings; setSettings: (s: Settings) => void; onNewCareer: () => void; ironman: boolean }) {
+export function SettingsScreen({ settings, setSettings, onNewCareer, ironman, game, onImport }: {
+  settings: Settings; setSettings: (s: Settings) => void; onNewCareer: () => void; ironman: boolean;
+  game: GameState; onImport: (g: GameState) => void;
+}) {
   const [confirm, setConfirm] = useState(false);
+  const [ioMsg, setIoMsg] = useState('');
+  const exportSave = () => {
+    const blob = new Blob([JSON.stringify(game)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `gaffer-${game.gaffer.name.replace(/[^A-Za-z0-9]+/g, '-')}-s${game.season}w${game.week}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setIoMsg('Save exported.');
+  };
+  const importSave = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const g = JSON.parse(await file.text()) as GameState;
+      if (g.version !== 1 || !Array.isArray(g.players) || !g.userClubId) throw new Error('Not a Gaffer save');
+      onImport(g);
+      setIoMsg(`Loaded ${g.gaffer.name}, season ${g.season} week ${g.week}.`);
+    } catch (e) { setIoMsg(`Could not load that file: ${(e as Error).message}`); }
+  };
   return (
     <div className="row">
       <section className="grow">
@@ -126,7 +148,7 @@ export function SettingsScreen({ settings, setSettings, onNewCareer, ironman }: 
               <h2>Family-friendly mode</h2>
               <span className="muted">Turns adult features into clean versions: bleeped team talks, a strict bank instead of a loan shark, a nosy blogger instead of the Space Sultan, no night out. The numbers stay the same.</span>
             </div>
-            <button className="pill" role="switch" aria-checked={settings.familyFriendly} aria-pressed={settings.familyFriendly}
+            <button className="pill" role="switch" aria-checked={settings.familyFriendly}
               onClick={() => setSettings({ ...settings, familyFriendly: !settings.familyFriendly })}>
               {settings.familyFriendly ? 'On' : 'Off'}
             </button>
@@ -142,6 +164,23 @@ export function SettingsScreen({ settings, setSettings, onNewCareer, ironman }: 
         </div>
       </section>
       <aside className="side">
+        <div className="card">
+          <h2>Save file</h2>
+          {ironman ? (
+            <span className="muted" style={{ fontSize: 13 }}>Ironman career: one autosave, no exports or imports.</span>
+          ) : (
+            <>
+              <span className="muted" style={{ fontSize: 13 }}>The game autosaves in this browser. Export a copy to keep it or move it to another device.</span>
+              <button className="pill" onClick={exportSave}>Export save</button>
+              <button className="pill" onClick={() => { navigator.clipboard.writeText(JSON.stringify(game)).then(() => setIoMsg('Save copied. Paste it into a .json file to keep it.'), () => setIoMsg('Copy was blocked by the browser.')); }}>Copy save</button>
+              <label className="pill" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
+                Import save
+                <input type="file" accept="application/json,.json" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} onChange={e => void importSave(e.target.files?.[0])} />
+              </label>
+            </>
+          )}
+          {ioMsg && <span className="warn" style={{ fontSize: 13 }} role="status">{ioMsg}</span>}
+        </div>
         <div className="card">
           <h2>New career</h2>
           <span className="muted">{ironman ? 'Ironman save: your current career will be gone for good.' : 'Your current save will be replaced.'}</span>

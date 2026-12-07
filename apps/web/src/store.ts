@@ -1,12 +1,14 @@
 import type { GameState, WeekReport } from '@gaffer/engine';
 
-export type Screen = 'creator' | 'difficulty' | 'hub' | 'matchday' | 'squad' | 'tactics' | 'table' | 'transfers' | 'finances' | 'chirpr' | 'moments' | 'casino' | 'backroom' | 'settings';
+export type Screen = 'creator' | 'difficulty' | 'hub' | 'matchday' | 'squad' | 'tactics' | 'table' | 'transfers' | 'finances' | 'chirpr' | 'moments' | 'casino' | 'backroom' | 'career' | 'settings';
 export type MatchSpeed = 'Slow' | 'Normal' | 'Fast' | 'Instant';
 
 export interface Settings {
   /** Adult humour is on by default; Family-friendly mode turns it off. */
   familyFriendly: boolean;
   matchSpeed: MatchSpeed;
+  /** Owner AI briefing: steps seen in a first career. */
+  tutorialStep: number;
 }
 
 export interface Saved {
@@ -15,7 +17,7 @@ export interface Saved {
 }
 
 const KEY = 'gaffer.save.v1';
-export const DEFAULT_SETTINGS: Settings = { familyFriendly: false, matchSpeed: 'Normal' };
+export const DEFAULT_SETTINGS: Settings = { familyFriendly: false, matchSpeed: 'Normal', tutorialStep: 0 };
 
 /** One save slot. On Sacked by Christmas this is the ironman slot: no loading old saves. */
 export function load(): Saved {
@@ -44,4 +46,31 @@ export interface Session {
   report?: WeekReport;
   screen: Screen;
   settings: Settings;
+}
+
+export interface HallEntry {
+  id: string;
+  name: string;
+  club: string;
+  difficulty: string;
+  seasons: number;
+  titles: number;
+  score: number;
+  status: string;
+  date: string;
+}
+
+const HALL = 'gaffer.hall.v1';
+
+export function loadHall(): HallEntry[] {
+  try { return JSON.parse(localStorage.getItem(HALL) ?? '[]') as HallEntry[]; } catch { return []; }
+}
+
+export function addToHall(e: HallEntry): HallEntry[] {
+  const list = loadHall().filter(x => x.id !== e.id);
+  list.push(e);
+  list.sort((a, b) => b.score - a.score);
+  const top = list.slice(0, 20);
+  try { localStorage.setItem(HALL, JSON.stringify(top)); } catch { /* storage blocked */ }
+  return top;
 }
