@@ -4,6 +4,7 @@ import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
+import { checkAchievements } from './achievements';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
 import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
@@ -94,7 +95,7 @@ export function newGame(opts: NewGameOptions): GameState {
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
-    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null,
+    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {},
   };
   startCup(state, rng);
   state.rngState = rng.state;
@@ -252,8 +253,16 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       }
       const isMe = id === s.userClubId;
       const giant = underdog?.id === id ? underdog.boost * 60 : 0;
+      // Cup rotation (default on): rest your players under 75 fitness if 14 others are fit to play.
+      let squad = s.players.filter(p => p.clubId === id);
+      if (isMe && f.comp === 'cup' && !s.flags.cupStrongest) {
+        const able = squad.filter(p => p.injuredWeeks === 0 && p.suspendedWeeks === 0);
+        const tired = able.filter(p => p.fitness < 75).sort((x, y) => x.fitness - y.fitness);
+        const rest = new Set(tired.slice(0, Math.max(0, able.length - 14)).map(p => p.id));
+        squad = squad.filter(p => !rest.has(p.id));
+      }
       return {
-        clubId: id, clubName: clubName(id), squad: s.players.filter(p => p.clubId === id), tactic,
+        clubId: id, clubName: clubName(id), squad, tactic,
         edge: giant + (isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge + cupEdge + staffEdge(s) : 0),
         confidence: isMe ? s.meters.confidence : 60,
         ...(isMe ? { setPieces: { ...s.setPieces, coach: staffLevel(s, 'setpiece') } } : {}),
@@ -416,6 +425,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     generateStoryEvents(s, rng, cfg.badEventShare);
     generateDarkEvents(s, rng);
   }
+  notes.push(...checkAchievements(s));
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
   return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), ...(userCupMatch ? { userCupMatch } : {}), results, position, sacked: s.sacked, notes } };

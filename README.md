@@ -11,12 +11,15 @@ All clubs, players and money are fictional parodies. There is no real-money gamb
 | Area | What you get |
 | --- | --- |
 | Career | Create your gaffer with 1,000 Gaffer Points across 10 manager stats and a backstory; four difficulties from Sunday League to Sacked by Christmas (ironman) |
-| Weekly loop | Pick actions (karaoke night, double sessions, recovery pods...), choose a focus, answer the press, the board and random events, then play the match |
-| Match engine | Minute-by-minute text simulation: formations, position fit, the Press / Possession / Counter triangle, fitness drain, cards, penalties, injuries, referees, weather, half-time team talks |
-| Club economy | Transferzon market with scout rating ranges, counters and agents; contracts, wages, gate and TV money, a spending cap with points deductions |
-| Story | 19 random events, 15 Legends moments inspired by football history (retold with made-up names), rival managers with personalities and grudges, the Chirpr fan feed |
-| Dark side | Lucky Boot Casino (roulette, blackjack, slots, crash) with real, shown odds; the Backroom with bribes, Heat, Evidence, investigations and sanctions |
-| Legacy | Multi-season careers, a legacy score, a local Hall of Fame |
+| Weekly loop | Pick actions (karaoke night, double sessions, recovery pods, ultras...), choose a focus, answer the press, the board and random events, then play the match |
+| Match engine | Minute-by-minute text simulation: formations, position fit, the Press / Possession / Counter triangle, fitness drain, set pieces with named takers, cards, penalties, injuries, referees, weather, half-time team talks |
+| Leagues and cup | Two tiers of 20 parody clubs with three up and three down; the Hyper Cuppa, a 32-club midweek knockout with replays, penalties and giant-killings |
+| Squad | Six backroom staff from one to five stars, youth academy intake day, veteran mentors, loans in and out |
+| Club economy | Transferzon market with scout rating ranges, counters and agents; contracts, wages, gate and TV money, shirt sponsors, a spending cap with points deductions |
+| Story | 21 random events, 16 Legends moments inspired by football history (retold with made-up names), rival managers with personalities and grudges, the Chirpr fan feed, trophy parades that go wrong |
+| Dark side | Lucky Boot Casino (roulette, blackjack, slots, crash, robo-dog racing) with real, shown odds; poker night against your own players; the Backroom with bribes, Heat, Evidence, investigations and sanctions |
+| Legacy | Multi-season careers, a legacy score, 19 achievements, moment cards and a Hall of Fame kept on your device |
+| Comfort | Four colour themes (Pitch, Night, Retro, High contrast), three text sizes, match speed, save export and import |
 
 Adult humour is on by default. A Family-friendly switch in Settings swaps every adult feature for a clean version without changing the numbers.
 
@@ -51,7 +54,7 @@ docs              screenshots and the gameplay GIF
 
 - **Seeded and replayable.** Every random number comes from one seeded generator stored in the save, so the same seed and the same choices replay the same season.
 - **Pure engine.** Each step (`planWeek`, `playWeek`, `makeBid`, `doDeal`...) takes a game state and returns a new one; the web app only renders and saves it.
-- **Tested.** 70 engine tests cover the RNG, fixtures, match statistics, the economy, events, every casino game's odds, the Backroom's sanctions and the legacy score.
+- **Tested.** 95 engine tests cover the RNG, fixtures, both tiers and the cup, match statistics, set pieces, staff, loans, the academy, the economy, events, every casino game's odds, poker hand ranking, the Backroom's sanctions, achievements and the legacy score.
 - **Balanced by simulation.** `scripts/harness.ts` plays thousands of headless seasons per difficulty with two play styles and reports sacking rates, finishes and Gaffer Points.
 - **Saves.** Autosave in the browser; export, copy or import a save file (not on ironman).
 
@@ -59,20 +62,20 @@ docs              screenshots and the gameplay GIF
 
 Each minute, a side creates a chance with probability `0.12 x (midfield ratio)^0.9 x mentality x edges`, and scores it with probability `xG x finishing x confidence`, where xG comes from attack against defence. That gives about 2.9 goals a match, 42% home wins, 24% draws and 33% away wins, with the weakest clubs beating the strongest about 16% of the time.
 
-### Balancing (1,000 simulated seasons per row)
+### Balancing (400 simulated seasons per row, v1.1)
 
 | Difficulty | Style | Sacked in season 1 | Sacked before week 17 | Avg finish (survivors) | Gaffer Points earned |
 | --- | --- | --- | --- | --- | --- |
-| Sunday League | average | 1.7% | 0.2% | 5.9 | 697 |
-| Sunday League | good | 0.0% | 0.0% | 2.3 | 816 |
-| Gaffer | average | 16.5% | 4.5% | 5.0 | 385 |
-| Gaffer | good | 4.2% | 1.5% | 2.8 | 477 |
-| Hard Graft | average | 47.9% | 14.3% | 7.6 | 167 |
-| Hard Graft | good | 7.8% | 2.5% | 3.6 | 328 |
-| Sacked by Christmas | average | 97.3% | 68.8% | 5.1 | -21 |
-| Sacked by Christmas | good | 65.4% | 33.5% | 3.2 | 86 |
+| Sunday League | average | 0.8% | 0.0% | 5.8 | 855 |
+| Sunday League | good | 0.0% | 0.0% | 2.3 | 1048 |
+| Gaffer | average | 16.3% | 4.0% | 5.4 | 463 |
+| Gaffer | good | 4.5% | 2.0% | 2.8 | 609 |
+| Hard Graft | average | 51.2% | 16.3% | 7.4 | 194 |
+| Hard Graft | good | 10.3% | 3.0% | 3.7 | 395 |
+| Sacked by Christmas | average | 97.3% | 74.0% | 6.4 | -10 |
+| Sacked by Christmas | good | 63.7% | 33.5% | 3.3 | 122 |
 
-Manchester Untied, starting reputation 5th. "Average" picks balanced actions; "good" also rotates tired players and matches tactics to the opponent. Reproduce with `npm run harness -- 1000`.
+Manchester Untied, starting reputation 5th, cup team on the default (rotate tired players). "Average" picks balanced actions; "good" also rotates tired players and matches tactics to the opponent. Reproduce with `npm run harness -- 400`.
 
 ### The odds in the casino
 
@@ -82,6 +85,7 @@ Manchester Untied, starting reputation 5th. "Average" picks balanced actions; "g
 | Blackjack (no splits, sensible play) | about 98.7% |
 | Golden Boot slots | 96.0%, worked out from the reel weights |
 | Hover-boot Rocket | 97% |
+| Robo-dog racing | 90%, odds set from each dog's simulated chance |
 
 ## Licence
 

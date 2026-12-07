@@ -18,6 +18,22 @@
   --mono: 'Chivo Mono', ui-monospace, monospace;
 }
 
+/* Themes (v1.1): Pitch is the default above. */
+[data-theme="night"] {
+  --pitch: #0B1020; --pitch-2: #0E1428; --card: #141B33; --raised: #1D2747; --line: #2F3B66;
+  --muted: #B4BEDD; --soft: #D2D8EE; --yellow: #FFD23F; --ink: #0B1020; --link: #9FC2FF;
+}
+[data-theme="retro"] {
+  --pitch: #1A1206; --pitch-2: #1E1508; --card: #24190A; --raised: #33240F; --line: #5C4420;
+  --chalk: #FFD9A0; --muted: #E3B97A; --soft: #F2CB90; --yellow: #FFB000; --ink: #1A1206;
+  --green: #B8E986; --link: #FFC766; --mono: 'Chivo Mono', ui-monospace, monospace;
+}
+[data-theme="high-contrast"] {
+  --pitch: #000000; --pitch-2: #000000; --card: #000000; --raised: #1A1A1A; --line: #FFFFFF;
+  --chalk: #FFFFFF; --muted: #FFFFFF; --soft: #FFFFFF; --yellow: #FFE500; --ink: #000000;
+  --red: #FF6B6B; --orange: #FFB347; --green: #7CFF8A; --link: #8FD3FF;
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -27,8 +43,8 @@ body {
   background: repeating-linear-gradient(90deg, var(--pitch) 0 120px, var(--pitch-2) 120px 240px);
 }
 h1, h2, h3 { font-family: var(--display); text-transform: uppercase; letter-spacing: 0.01em; margin: 0; }
-h1 { font-size: 44px; font-weight: 800; line-height: 0.95; }
-h2 { font-size: 24px; font-weight: 800; }
+h1 { font-size: 2.75rem; font-weight: 800; line-height: 0.95; }
+h2 { font-size: 1.5rem; font-weight: 800; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }

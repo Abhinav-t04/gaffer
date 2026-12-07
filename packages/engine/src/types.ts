@@ -248,6 +248,8 @@ export interface GameState {
   mentors: Record<string, string>;
   /** Poker night in progress (v1.1), or null. */
   poker: PokerNight | null;
+  /** Achievements earned this career: id -> when. */
+  achievements: Record<string, { season: number; week: number }>;
 }
 
 export interface PokerNight {

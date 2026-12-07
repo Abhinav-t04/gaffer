@@ -91,3 +91,18 @@ describe('sponsors, ultras and parties', () => {
     expect(s.flags.bender).toBe(1);
   });
 });
+
+import { ACHIEVEMENTS, checkAchievements } from '../src/index';
+describe('achievements', () => {
+  it('awards each once, with Gaffer Points', () => {
+    let s = start(35);
+    for (let i = 0; i < 6; i++) { s = playWeek({ ...s, pending: [] }).state; s.sacked = false; }
+    const before = s.gafferPoints;
+    s.flags.cleanedOut = 1;
+    const got = checkAchievements(s);
+    expect(got.some(x => x.includes('Card shark'))).toBe(true);
+    expect(s.gafferPoints).toBeGreaterThan(before);
+    expect(checkAchievements(s)).toEqual([]);
+    expect(new Set(ACHIEVEMENTS.map(a => a.id)).size).toBe(ACHIEVEMENTS.length);
+  });
+});

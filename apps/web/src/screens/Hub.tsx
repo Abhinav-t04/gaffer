@@ -52,8 +52,9 @@ function Briefing({ step, onNext, onSkip }: { step: number; onNext: () => void; 
   );
 }
 
-export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResolve, onRetire, onTutorial }: {
+export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResolve, onRetire, onTutorial, onCupTeam }: {
   game: GameState; settings: Settings;
+  onCupTeam: (strongest: boolean) => void;
   onRetire: () => void;
   onTutorial: (step: number) => void;
   onResolve: (id: string, option: number) => string;
@@ -151,7 +152,13 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
                 <strong>{game.staff.assistant.name}</strong> <span className="muted">(assistant, {game.staff.assistant.level}★)</span>: “{a.line}” <span className="mono muted">Win chance {a.win}% ±{a.plusMinus}</span>
               </span>); })()}
             {cupTie && cupOpp && (
-              <span className="warn" style={{ fontSize: 14 }}>Midweek: {CUP_NAME} {roundName(cupTie.round ?? 1)}{cupTie.replay ? ' replay' : ''} {cupTie.home === game.userClubId ? 'at home to' : 'away at'} {cupOpp.name}. Two games this week: watch the legs.</span>
+              <>
+                <span className="warn" style={{ fontSize: 14 }}>Midweek: {CUP_NAME} {roundName(cupTie.round ?? 1)}{cupTie.replay ? ' replay' : ''} {cupTie.home === game.userClubId ? 'at home to' : 'away at'} {cupOpp.name}. Two games this week: watch the legs.</span>
+                <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="Cup team">
+                  <button className="pill" aria-pressed={!game.flags.cupStrongest} onClick={() => onCupTeam(false)}>Rotate tired players</button>
+                  <button className="pill" aria-pressed={!!game.flags.cupStrongest} onClick={() => onCupTeam(true)}>Strongest XI</button>
+                </div>
+              </>
             )}
             <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
             {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the decisions waiting on you first.</span>}

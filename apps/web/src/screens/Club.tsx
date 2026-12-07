@@ -4,7 +4,7 @@ import {
   FORMATIONS, clubById, overall, pickEleven, table,
   type FormationName, type GameState, type Line, type Mentality, type Style, type Tactic, type Tempo,
 } from '@gaffer/engine';
-import type { MatchSpeed, Settings } from '../store';
+import type { MatchSpeed, Settings, TextSize, Theme } from '../store';
 
 const fitColour = (f: number) => (f >= 0.94 ? 'var(--green)' : f >= 0.84 ? 'var(--yellow)' : 'var(--red)');
 
@@ -272,7 +272,18 @@ export function SettingsScreen({ settings, setSettings, onNewCareer, ironman, ga
           </div>
         </div>
         <div className="card">
-          <h2>Match speed</h2>
+          <h2>Look and feel</h2>
+          <span className="label">Theme</span>
+          <div className="grid g4">
+            {(['Pitch', 'Night', 'Retro', 'High contrast'] as Theme[]).map(th => <button key={th} className="pill" aria-pressed={(settings.theme ?? 'Pitch') === th} onClick={() => setSettings({ ...settings, theme: th })}>{th}</button>)}
+          </div>
+          <span className="label">Text size</span>
+          <div className="grid g3">
+            {(['Normal', 'Large', 'Larger'] as TextSize[]).map(sz => <button key={sz} className="pill" aria-pressed={(settings.textSize ?? 'Normal') === sz} onClick={() => setSettings({ ...settings, textSize: sz })}>{sz}</button>)}
+          </div>
+        </div>
+        <div className="card">
+          <h2>Match and commentary speed</h2>
           <div className="grid g4">
             {(['Slow', 'Normal', 'Fast', 'Instant'] as MatchSpeed[]).map(sp => (
               <button key={sp} className="pill" aria-pressed={settings.matchSpeed === sp} onClick={() => setSettings({ ...settings, matchSpeed: sp })}>{sp}</button>

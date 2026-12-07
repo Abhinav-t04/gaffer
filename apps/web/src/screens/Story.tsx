@@ -1,4 +1,5 @@
 import { LEGENDS, type Chirp, type GameState } from '@gaffer/engine';
+import { collect } from '../store';
 
 const KIND_COLOUR: Record<Chirp['kind'], string> = {
   fan: '#FF5A5F', rival: '#C9B8E8', player: '#FFD23F', owner: '#7CC4FF', rumour: '#FF9F1C', stats: '#7CE08A', you: '#F5F3EA',
@@ -69,19 +70,20 @@ export function Chirpr({ game }: { game: GameState }) {
 
 export function Moments({ game }: { game: GameState }) {
   const seen = new Set(game.moments.map(m => m.id));
+  const allCards = new Set(collect('cards', [...seen]));
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
         <h1>Legends moments</h1>
-        <span className="muted">Rare moments inspired by real football history, retold in 2089 with made-up names. At most three a season. {seen.size} of {Object.keys(LEGENDS).length} collected.</span>
+        <span className="muted">Rare moments inspired by real football history, retold in 2089 with made-up names. At most three a season. This career: {seen.size} of {Object.keys(LEGENDS).length}. Moment cards from every career on this device: {allCards.size} of {Object.keys(LEGENDS).length}.</span>
       </div>
       <div className="grid g3">
         {Object.entries(LEGENDS).map(([id, l]) => {
           const got = [...game.moments].reverse().find(m => m.id === id);
           return (
-            <div key={id} className="card" style={{ opacity: got ? 1 : 0.55, borderTop: got ? '3px solid var(--yellow)' : '1px solid var(--line)' }}>
-              <span className="label">{got ? `Season ${got.season}, week ${got.week}` : 'Not yet'}</span>
-              <h2>{got ? l.name : '???'}</h2>
+            <div key={id} className="card" style={{ opacity: got || allCards.has(id) ? 1 : 0.55, borderTop: got ? '3px solid var(--yellow)' : allCards.has(id) ? '3px solid var(--line)' : '1px solid var(--line)' }}>
+              <span className="label">{got ? `Season ${got.season}, week ${got.week}` : allCards.has(id) ? 'Card from another career' : 'Not yet'}</span>
+              <h2>{got || allCards.has(id) ? l.name : '???'}</h2>
               <span className="muted" style={{ fontSize: 13 }}>Inspired by: {l.inspired}</span>
               {got && <span style={{ fontSize: 14, lineHeight: 1.45 }}>{got.text}</span>}
             </div>

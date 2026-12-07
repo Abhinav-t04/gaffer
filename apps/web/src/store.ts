@@ -9,6 +9,25 @@ export interface Settings {
   matchSpeed: MatchSpeed;
   /** Owner AI briefing: steps seen in a first career. */
   tutorialStep: number;
+  /** Colour theme (v1.1). */
+  theme?: Theme;
+  /** Text size (v1.1). */
+  textSize?: TextSize;
+}
+
+export type Theme = 'Pitch' | 'Night' | 'Retro' | 'High contrast';
+export type TextSize = 'Normal' | 'Large' | 'Larger';
+export const TEXT_SCALE: Record<TextSize, string> = { Normal: '100%', Large: '112%', Larger: '125%' };
+
+const CARDS = 'gaffer.cards.v1';
+const ACH = 'gaffer.achievements.v1';
+const readSet = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k) ?? '[]') as string[]; } catch { return []; } };
+/** Moment cards and achievements collected in any career on this device. */
+export function collect(kind: 'cards' | 'achievements', ids: string[]): string[] {
+  const key = kind === 'cards' ? CARDS : ACH;
+  const all = [...new Set([...readSet(key), ...ids])];
+  if (ids.some(i => !readSet(key).includes(i))) { try { localStorage.setItem(key, JSON.stringify(all)); } catch { /* storage blocked */ } }
+  return all;
 }
 
 export interface Saved {

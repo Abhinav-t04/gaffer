@@ -56,6 +56,7 @@ export function playDogs(state: GameState, stake: number, dog: number): CasinoRe
   const won = times[0]!.name === d.name;
   const profit = won ? money(stake * (d.odds - 1)) : -stake;
   const notes = settle(s, rng, 'robo-dog', stake, profit);
+  if (won && d.odds >= 10) s.flags.longShot = s.season;
   s.rngState = rng.state;
   const place = times.findIndex(x => x.name === d.name) + 1;
   const nth = ['', '1st', '2nd', '3rd', '4th', '5th', '6th'][place];
@@ -244,6 +245,7 @@ export function pokerLeave(state: GameState): { state: GameState; message: strin
   if (net >= 80) {
     s.meters.spirit = clamp(s.meters.spirit - 6);
     if (opp) opp.morale = clamp(opp.morale - 12);
+    s.flags.cleanedOut = s.season;
     message = `You cleaned ${opp?.name ?? 'him'} out (+${net}). Authority, yes. Friends, no. Spirit −6.`;
   } else if (net > 0) {
     s.meters.confidence = clamp(s.meters.confidence + 3); s.meters.spirit = clamp(s.meters.spirit + 1);

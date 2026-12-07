@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { careerSummary, clubById, roundName, tierName, type GameState } from '@gaffer/engine';
-import { addToHall, loadHall, type HallEntry } from '../store';
+import { ACHIEVEMENTS, careerSummary, clubById, roundName, tierName, type GameState } from '@gaffer/engine';
+import { addToHall, collect, loadHall, type HallEntry } from '../store';
 
 export function careerId(g: GameState): string {
   return `${g.seed}-${g.gaffer.name}-${g.difficulty}`;
@@ -34,6 +34,21 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
             <div className="card meter"><span className="label">W / D / L</span><span className="v" style={{ fontSize: 22 }}>{s.won} / {s.drawn} / {s.lost}</span></div>
           </div>
           {ended && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={onNewCareer}>Start a new career</button>}
+        </div>
+        <div className="card">
+          <h2>Achievements · {Object.keys(game.achievements ?? {}).length} of {ACHIEVEMENTS.length}</h2>
+          <span className="muted" style={{ fontSize: 13 }}>Each one pays 25 Gaffer Points. A grey bar means you earned it in another career on this device.</span>
+          <div className="grid g3">
+            {(() => { const ever = new Set(collect('achievements', Object.keys(game.achievements ?? {}))); return ACHIEVEMENTS.map(a => {
+              const got = game.achievements?.[a.id];
+              return (
+                <div key={a.id} style={{ borderLeft: `3px solid ${got ? 'var(--yellow)' : ever.has(a.id) ? 'var(--line)' : 'transparent'}`, padding: '4px 10px' }}>
+                  <strong style={{ color: got ? 'var(--yellow)' : undefined }}>{got || ever.has(a.id) ? a.name : 'Locked'}{got ? ' ✓' : ''}</strong>
+                  <div className="muted" style={{ fontSize: 13 }}>{a.desc}{got ? ` · season ${got.season}, week ${got.week}` : ''}</div>
+                </div>
+              );
+            }); })()}
+          </div>
         </div>
         <div className="card">
           <h2>Season by season</h2>

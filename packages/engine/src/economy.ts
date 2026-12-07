@@ -37,6 +37,7 @@ export function migrate(state: GameState): GameState {
   ensureLeagues(s);
   ensureSquad(s);
   s.poker ??= null;
+  s.achievements ??= {};
   return s;
 }
 

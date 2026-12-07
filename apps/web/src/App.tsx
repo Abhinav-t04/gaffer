@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, setCupTeam, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
 import { StaffScreen } from './screens/Staff';
 import { Chirpr, Moments } from './screens/Story';
@@ -8,7 +8,7 @@ import { Legacy } from './screens/Legacy';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { CupScreen, LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
-import { load, save, type Screen, type Session, type Settings } from './store';
+import { TEXT_SCALE, load, save, type Screen, type Session, type Settings } from './store';
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
@@ -27,6 +27,10 @@ export function App() {
   const { game, settings, screen, report } = session;
 
   useEffect(() => { save({ ...(game ? { game } : {}), settings }); }, [game, settings]);
+  useEffect(() => {
+    document.documentElement.dataset.theme = (settings.theme ?? 'Pitch').toLowerCase().replace(' ', '-');
+    document.documentElement.style.fontSize = TEXT_SCALE[settings.textSize ?? 'Normal'];
+  }, [settings.theme, settings.textSize]);
 
   const go = (s: Screen) => setSession(x => ({ ...x, screen: s }));
   const setGame = (g: GameState, s: Screen = 'hub') => setSession(x => ({ ...x, game: g, screen: s }));
@@ -69,6 +73,7 @@ export function App() {
       {(screen === 'career' || (screen === 'hub' && over)) && <Legacy game={game} onNewCareer={newCareer} />}
       {screen === 'hub' && !over && <Hub game={game} settings={settings} onPlay={play}
         onRetire={() => setGame(retire(game))}
+        onCupTeam={strongest => setGame(setCupTeam(game, strongest))}
         onTutorial={step => setSettings({ ...settings, tutorialStep: step })}
         onResolve={(id, i) => { const r = resolveDecision(game, id, i); setGame(r.state); return r.message; }} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
       {screen === 'matchday' && report && <Matchday game={game} report={report} settings={settings} onDone={() => go('hub')} />}
