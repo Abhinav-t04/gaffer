@@ -39,6 +39,7 @@ export const LEGENDS: Record<string, { name: string; inspired: string }> = {
   pizza: { name: 'Pizza in the Tunnel', inspired: 'Post-derby tunnel food fight, 2004' },
   'cold-wet-night': { name: 'The Cold Wet Night', inspired: '“Can he do it on a cold, rainy night?”' },
   calciopolice: { name: 'Calciopolice', inspired: 'League-wide match-fixing scandal, 2006' },
+  detective: { name: 'The Detective Partner', inspired: 'A footballer’s partner unmasks a leaker, 2019' },
 };
 
 // ---------- Random events ----------
@@ -80,6 +81,30 @@ const withTrait = (c: EventCtx, traits: string[]): EventSubject | null => {
 const n = (x: EventSubject) => x.player?.name ?? 'Someone';
 
 export const EVENTS: EventDef[] = [
+  {
+    id: 'reality-show', category: 'media', tone: 'mixed', weight: 2, title: 'Partners on reality TV',
+    when: c => (c.squad.length ? { player: c.pick(c.squad) } : null),
+    body: (c, x) => c.adult
+      ? `${n(x)}'s partner has signed the squad's other halves up for "Real Wags of the Hyperleague". Episode one is mostly hot-tub arguments.`
+      : `${n(x)}'s partner has signed the squad's families up for a cooking show, "Bake Off: Hyperleague". Episode one is mostly burnt pies.`,
+    options: () => [
+      { label: 'Embrace it', hint: 'Fan mood +6, Spirit −3', effects: { fanMood: 6, spirit: -3 } },
+      { label: 'Ban filming at the training ground', hint: 'His morale −10, Spirit +2', effects: { spirit: 2 }, playerMorale: -10 },
+      { label: 'Sell the rights', hint: 'Budget +0.5, Board trust +2, Spirit −5', effects: { budget: 0.5, boardTrust: 2, spirit: -5 } },
+    ], defaultIndex: 0,
+  },
+  {
+    id: 'partner-feud', category: 'media', tone: 'bad', weight: 2, title: 'A feud on Chirpr',
+    when: c => { const ps = c.squad.filter(p => p.trait === 'Diva' || p.trait === 'Big-game'); return ps.length ? { player: c.pick(ps) } : null; },
+    body: (c, x) => c.adult
+      ? `${n(x)}'s partner is sure someone in the squad is leaking her private posts to the tabloids. The dressing room has gone very quiet.`
+      : `${n(x)}'s partner thinks someone is leaking family photos to the papers. The dressing room has gone very quiet.`,
+    options: () => [
+      { label: 'Let her investigate', hint: 'She has a plan. A very detailed plan.', effects: { spirit: -2 }, action: 'detective' },
+      { label: 'Ban phones in the dressing room', hint: 'Spirit −4, Board trust +2', effects: { spirit: -4, boardTrust: 2 } },
+      { label: 'Stay out of it', hint: 'His morale −8', effects: {}, playerMorale: -8 },
+    ], defaultIndex: 2,
+  },
   {
     id: 'robot-dog-mayor', category: 'dressing', tone: 'mixed', weight: 3, title: 'Robot dog elected mayor',
     when: c => withTrait(c, ['Clown']),

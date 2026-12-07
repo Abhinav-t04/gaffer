@@ -4,6 +4,7 @@ export { DIFFICULTY, MATCH, gafferPointCost, costToReach } from './config';
 export { CLUBS, CLUBS2, generateLeague } from './generate';
 export * from './leagues';
 export * from './squad';
+export * from './extras';
 export { FORMATIONS, GROUP, positionFit, ratingAs, overall, pickEleven, unitStrength } from './positions';
 export { simulateMatch, triangle } from './match';
 export type { MatchOptions, HalfTimeResult, Side } from './match';

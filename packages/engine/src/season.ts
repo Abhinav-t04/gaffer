@@ -4,6 +4,7 @@ import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
+import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
 import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
 import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
@@ -93,7 +94,7 @@ export function newGame(opts: NewGameOptions): GameState {
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
-    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {},
+    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null,
   };
   startCup(state, rng);
   state.rngState = rng.state;
@@ -142,7 +143,12 @@ export interface ActionDef {
   effects: Partial<Record<'spirit' | 'stamina' | 'confidence' | 'fanMood' | 'budget', number>>;
   /** Win-chance edge in percentage points before the difficulty multiplier. */
   edge: number;
+  /** Only with adult humour on. */
   adult?: boolean;
+  /** Only in Family-friendly mode (the clean swap of an adult action). */
+  family?: boolean;
+  /** Only before a home match. */
+  homeOnly?: boolean;
 }
 
 export const ACTIONS: ActionDef[] = [
@@ -153,6 +159,8 @@ export const ACTIONS: ActionDef[] = [
   { id: 'presser', name: 'Hype press conference', blurb: 'Promise a win on hologram TV. 1 in 5 it backfires.', effects: { confidence: 10 }, edge: 3 },
   { id: 'sponsor', name: 'Hover-boot shoot', blurb: 'Easy money. The boots do not hover.', effects: { budget: 2.5, spirit: -5 }, edge: 0 },
   { id: 'nightout', name: 'Team night out', blurb: 'Spirit through the roof. Tomorrow is a problem.', effects: { spirit: 15 }, edge: 1, adult: true },
+  { id: 'pyro', name: 'Fire up the ultras', blurb: 'Flares, smoke, noise. 30% a fine, 8% a closed stand.', effects: { fanMood: 6 }, edge: 4, adult: true, homeOnly: true },
+  { id: 'tifo', name: 'Giant tifo display', blurb: 'A 200-metre banner of your face. Slightly unsettling.', effects: { fanMood: 5 }, edge: 2, family: true, homeOnly: true },
 ];
 
 export type Focus = 'Attack' | 'Defence' | 'Fitness' | 'Balanced';
@@ -173,6 +181,9 @@ export function planWeek(state: GameState, actionIds: string[], focus: Focus = '
     const a = ACTIONS.find(x => x.id === id);
     if (!a) throw new Error(`Unknown action ${id}`);
     if (a.adult && (opts.adultContent === false || !s.adultContent)) throw new Error(`${a.name} is off in Family-friendly mode`);
+    if (a.family && s.adultContent && opts.adultContent !== false) throw new Error(`${a.name} is the Family-friendly version`);
+    if (a.homeOnly && !s.fixtures.some(f => !f.comp && f.week === s.week && f.home === s.userClubId)) throw new Error(`${a.name} needs a home match`);
+    if (id === 'pyro') s.flags.pyroWeek = absWeek(s.season, s.week);
     edge += a.edge;
     const fx = { ...a.effects };
     if (id === 'presser' && rng.chance(0.2)) { fx.confidence = -6; s.log.push('The hype press conference backfired. Chirpr is merciless.'); }
@@ -341,6 +352,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     notes.push(`${clubName(userMatch.home)} ${userMatch.homeGoals}–${userMatch.awayGoals} ${clubName(userMatch.away)}`);
     notes.push(...afterUserMatch(s, rng, userMatch, gp));
     notes.push(...backroomWeek(s, rng, mine > theirs));
+    notes.push(...ultrasAfterMatch(s, rng));
     if (s.flags.fairytale === s.season) m.spirit = Math.max(70, m.spirit);
   }
 
@@ -394,10 +406,13 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     if (myTier === 1 && finalPos > 17) notes.push('Relegated to the Second Division. The board is not happy.');
     if (myTier === 2 && finalPos <= 3) { notes.push('PROMOTED to the Hyperleague!'); s.gafferPoints += Math.round(150 * cfg.gafferPointsMultiplier); }
     recordSeason(s);
+    const won = myTier === 1 && finalPos === 1 ? 'Title' : s.flags.cupWon === s.season ? 'Cup' : myTier === 2 && finalPos <= 3 ? 'Promotion' : '';
+    if (won) notes.push(...titleParty(s, rng, won));
   }
   if (!s.sacked && s.week <= SEASON_WEEKS) {
     notes.push(...squadWeek(s, rng));
     generateWeekEvents(s, rng);
+    extrasWeek(s);
     generateStoryEvents(s, rng, cfg.badEventShare);
     generateDarkEvents(s, rng);
   }

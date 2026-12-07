@@ -22,6 +22,7 @@ const money = (v: number) => Math.round(v * 10) / 10;
 export { hash01 } from './hash';
 import { ensureLeagues, tierClubs, userTier } from './leagues';
 import { ensureSquad, staffLevel, staffWeeklyWages } from './squad';
+import { applySponsor, detectiveMoment, sponsorBonus, standClosed } from './extras';
 import { hash01 } from './hash';
 
 /** Fill fields added after v1 saves were made. */
@@ -35,6 +36,7 @@ export function migrate(state: GameState): GameState {
   s.career ??= [];
   ensureLeagues(s);
   ensureSquad(s);
+  s.poker ??= null;
   return s;
 }
 
@@ -185,11 +187,13 @@ export function weeklyWages(state: GameState, clubId: string): number {
 /** Income for one week: TV and sponsors every week, gate money at home. */
 export function weeklyIncome(state: GameState, club: Club, home: boolean): { gate: number; tv: number; sponsor: number } {
   const fans = (clubId: string) => (clubId === state.userClubId ? state.meters.fanMood : 60);
+  const me = club.id === state.userClubId;
+  const closed = me && standClosed(state) ? 0.5 : 1;
   return {
-    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200)) : 0,
+    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200) * closed) : 0,
     // The Second Division's TV deal is a fraction of the Hyperleague's.
     tv: money((0.4 + club.rep * 0.01) * ((club.tier ?? 1) === 2 ? 0.45 : 1)),
-    sponsor: money((0.1 + club.rep * 0.003) * ((club.tier ?? 1) === 2 ? 0.7 : 1)),
+    sponsor: money((0.1 + club.rep * 0.003) * ((club.tier ?? 1) === 2 ? 0.7 : 1) + (me ? sponsorBonus(state).perWeek : 0)),
   };
 }
 
@@ -219,6 +223,8 @@ export function applyFinances(s: GameState): void {
       s.finance.seasonWages = money(s.finance.seasonWages + wages);
       s.finance.ledger.push({ season: s.season, week: s.week, ...inc, wages, transfers: 0 });
       if (s.finance.ledger.length > 76) s.finance.ledger.shift();
+      const drift = sponsorBonus(s).fanDrift;
+      if (drift) s.meters.fanMood = clamp(s.meters.fanMood + drift);
       if (club.budget < 0) {
         s.meters.boardTrust = clamp(s.meters.boardTrust - 1.5);
         s.log.push(`In the red (£${club.budget}M). The board is checking the sofa for coins.`);
@@ -342,6 +348,9 @@ export function resolveInPlace(s: GameState, rng: Rng, decisionId: string, optio
   if (subject && opt.playerMorale) subject.morale = clamp(subject.morale + opt.playerMorale);
   if (opt.action === 'drop-player' && subject) subject.suspendedWeeks = Math.max(subject.suspendedWeeks, 1);
   if (opt.grudge && d.fromClubId) s.grudges[d.fromClubId] = clamp((s.grudges[d.fromClubId] ?? 0) + opt.grudge);
+  if (opt.action === 'sponsor-booze') message = applySponsor(s, 1);
+  if (opt.action === 'sponsor-bet') message = applySponsor(s, 2);
+  if (opt.action === 'detective') message = detectiveMoment(s);
   if (opt.action === 'loan-shark') takeLoan(s, true);
   if (opt.action === 'loan-bank') takeLoan(s, false);
   if (opt.action === 'post' && opt.post) chirp(s, { author: s.gaffer.name, handle: '@TheGaffer', text: opt.post, kind: 'you', likes: Math.round(1000 + s.meters.fanMood * 400) });

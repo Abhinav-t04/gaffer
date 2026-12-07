@@ -70,7 +70,9 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
   const cupTie = nextCupTie(game);
   const cupOpp = cupTie ? clubById(game, cupTie.home === game.userClubId ? cupTie.away : cupTie.home) : undefined;
   const opp = fx ? clubById(game, fx.home === game.userClubId ? fx.away : fx.home) : undefined;
-  const actions = ACTIONS.filter(a => !(a.adult && (settings.familyFriendly || !game.adultContent)));
+  const adult = !settings.familyFriendly && game.adultContent;
+  const homeGame = !!fx && fx.home === game.userClubId;
+  const actions = ACTIONS.filter(a => (a.adult ? adult : a.family ? !adult : true));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
   const seasonOver = game.week > SEASON_WEEKS;
   const mustAnswer = game.pending.some(d => d.kind === 'press' || d.kind === 'board' || d.kind === 'event' || d.kind === 'investigation');
@@ -114,9 +116,9 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
                   const fx = Object.entries(a.effects).map(([k, v]) => (k === 'budget' ? `+£${v}M` : `${v! > 0 ? '+' : ''}${v} ${k}`)).join(' · ');
                   return (
                     <button key={a.id} className="choice" aria-pressed={on} onClick={() => toggle(a.id)}
-                      disabled={!on && picked.length >= cfg.actionsPerWeek}>
+                      disabled={(!on && picked.length >= cfg.actionsPerWeek) || (a.homeOnly && !homeGame)}>
                       <span className="t">{a.name}</span>
-                      <span className="d">{a.blurb}</span>
+                      <span className="d">{a.blurb}{a.homeOnly && !homeGame ? ' (home games only)' : ''}</span>
                       <span className="mono" style={{ fontSize: 12 }}>{fx || '—'} · +{a.edge}% edge</span>
                     </button>
                   );

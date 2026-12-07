@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  DIFFICULTY, RED_NUMBERS, RTP, SANCTIONS, SLOT_THREE, SLOT_TWO, SLOT_WEIGHTS, STAKES, backroomDeals, blackjackDeal,
+  DIFFICULTY, DOG_RTP, RED_NUMBERS, bestHand, playDogs, pokerAct, pokerLeave, pokerStart, raceCard, type PokerMove, RTP, SANCTIONS, SLOT_THREE, SLOT_TWO, SLOT_WEIGHTS, STAKES, backroomDeals, blackjackDeal,
   blackjackDouble, blackjackHit, blackjackStand, doDeal, handTotal, playRocket, playRoulette, playSlots, sanctionStep,
   type CasinoResult, type GameState, type RouletteBet, type SlotSymbol,
 } from '@gaffer/engine';
@@ -10,7 +10,7 @@ const OUTSIDE: RouletteBet['type'][] = ['Red', 'Black', 'Odd', 'Even', '1–18',
 const numColour = (n: number) => (n === 0 ? '#1F8A4C' : RED_NUMBERS.includes(n) ? '#C8102E' : '#1A1A1A');
 const SYM_STYLE: Record<SlotSymbol, [string, string]> = { CUP: ['#FFD23F', '#120B1E'], BOOT: ['#F5F3EA', '#120B1E'], BALL: ['#1F8A4C', '#F5F3EA'], WHISTLE: ['#A4C0FF', '#120B1E'], RED: ['#C8102E', '#F5F3EA'] };
 const TARGETS = [1.2, 1.5, 2, 3, 5, 10];
-type Game = 'Roulette' | 'Blackjack' | 'Slots' | 'Rocket';
+type Game = 'Roulette' | 'Blackjack' | 'Slots' | 'Rocket' | 'Robo-dogs' | 'Poker night';
 
 export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
   const [tab, setTab] = useState<Game>('Roulette');
@@ -22,6 +22,12 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
   const [crash, setCrash] = useState<number | null>(null);
   const [msg, setMsg] = useState('Place a bet.');
   const [log, setLog] = useState<{ t: string; v: number }[]>([]);
+  const [dog, setDog] = useState(0);
+  const [order, setOrder] = useState<string[]>([]);
+  const dogs = raceCard(game);
+  const poker = game.poker;
+  const pokerDo = (fn: () => GameState) => { try { const g = fn(); setGame(g); setMsg(g.poker?.message ?? 'Table closed.'); } catch (e) { setMsg((e as Error).message); } };
+  const opp = poker ? game.players.find(p => p.id === poker.opponentId) : undefined;
   const club = game.clubs.find(c => c.id === game.userClubId)!;
   const d = game.dark;
   const run = <T extends CasinoResult>(name: string, fn: () => T): T | undefined => {
@@ -36,7 +42,7 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
   const bj = d.blackjack;
   const playing = !!bj && !bj.done;
   const card = (r: string, s: string, hidden = false) => (
-    <div style={{ width: 70, height: 100, background: hidden ? '#6B5590' : '#F5F3EA', color: s === '♥' || s === '♦' ? '#C8102E' : '#120B1E', borderRadius: 6, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 8, fontFamily: 'var(--mono)', fontSize: 20 }}>
+    <div style={{ width: 70, height: 100, background: hidden ? '#6B5590' : '#F5F3EA', color: hidden ? '#F5F3EA' : s === '♥' || s === '♦' ? '#C8102E' : '#120B1E', borderRadius: 6, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: 8, fontFamily: 'var(--mono)', fontSize: 20 }}>
       <span>{hidden ? '?' : r}</span><span style={{ alignSelf: 'flex-end' }}>{hidden ? '' : s}</span>
     </div>
   );
@@ -56,7 +62,7 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
         <div className="nav">
-          {(['Roulette', 'Blackjack', 'Slots', 'Rocket'] as Game[]).map(g => <button key={g} aria-current={tab === g ? 'page' : undefined} onClick={() => setTab(g)}>{g}</button>)}
+          {(['Roulette', 'Blackjack', 'Slots', 'Rocket', 'Robo-dogs', 'Poker night'] as Game[]).map(g => <button key={g} aria-current={tab === g ? 'page' : undefined} onClick={() => setTab(g)}>{g}</button>)}
         </div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <span className="label" style={{ color: purple.muted }}>Stake</span>
@@ -131,6 +137,51 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
                 {TARGETS.map(x => <button key={x} className="pill" aria-pressed={target === x} onClick={() => setTarget(x)} style={{ minHeight: 60, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}><span className="mono">{x}×</span><span style={{ fontSize: 12 }}>{Math.round(97 / x)}% win</span></button>)}
               </div>
               <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = run('Rocket', () => playRocket(game, stake, target)); if (r) setCrash(r.crashAt); }}>Launch</button>
+            </>
+          )}
+          {tab === 'Robo-dogs' && (
+            <>
+              <h2>Robo-dog racing · this week's card</h2>
+              <span>Six robot dogs, one lap of the car park. Back one to win. Odds are set from each dog's real chance, then trimmed to a {Math.round(DOG_RTP * 100)}% return.</span>
+              <div style={{ display: 'grid', gap: 6 }}>
+                {dogs.map((x, i) => (
+                  <button key={x.name} className="pill" aria-pressed={dog === i} onClick={() => setDog(i)}
+                    style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: 12, minHeight: 44, textAlign: 'left' }}>
+                    <span>{order.length ? `${order.indexOf(x.name) + 1}. ` : ''}{x.name}</span>
+                    <span className="mono" style={{ fontSize: 12 }}>{Math.round(x.chance * 100)}% to win</span>
+                    <span className="mono">{x.odds.toFixed(2)}</span>
+                  </button>
+                ))}
+              </div>
+              <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = run('Robo-dogs', () => playDogs(game, stake, dog)); if (r) setOrder(r.order); }}>Race</button>
+            </>
+          )}
+          {tab === 'Poker night' && (
+            <>
+              <h2>{game.adultContent ? 'Poker night with the squad' : 'Card night (for matchsticks)'}</h2>
+              <span>Texas hold'em, heads-up, 100 matchsticks each. No club money. Win a bit and you earn respect; clean him out and the dressing room sulks; lose and they love you for it. Once a week.</span>
+              {!poker ? (
+                <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => pokerDo(() => pokerStart(game))}>Sit down</button>
+              ) : (
+                <>
+                  <span className="mono">You {poker.chips} · Pot {poker.pot} · {opp?.name ?? 'Opponent'} {poker.oppChips} · Hand {poker.hands}</span>
+                  <span className="label" style={{ color: purple.muted }}>{opp?.name}{opp && opp.trait !== 'None' ? ` (${opp.trait})` : ''}</span>
+                  <div style={{ display: 'flex', gap: 8 }}>{poker.oppHole.map((c, i) => <span key={i}>{card(c.r, c.s, !poker.reveal)}</span>)}</div>
+                  <span className="label" style={{ color: purple.muted }}>Board</span>
+                  <div style={{ display: 'flex', gap: 8, minHeight: 100 }}>{poker.board.map((c, i) => <span key={i}>{card(c.r, c.s)}</span>)}</div>
+                  <span className="label" style={{ color: purple.muted }}>You{poker.board.length >= 3 ? ` · ${bestHand([...poker.hole, ...poker.board]).name}` : ''}</span>
+                  <div style={{ display: 'flex', gap: 8 }}>{poker.hole.map((c, i) => <span key={i}>{card(c.r, c.s)}</span>)}</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {(poker.stage === 'done' ? ['next'] : poker.facing ? ['call', 'fold'] : ['bet', 'check', 'fold']).map(m => (
+                      <button key={m} className={m === 'fold' ? 'btn ghost' : 'btn'} onClick={() => pokerDo(() => pokerAct(game, m as PokerMove))}
+                        disabled={m === 'next' && (poker.chips <= 0 || poker.oppChips <= 0)}>
+                        {m === 'next' ? 'Next hand' : m === 'bet' ? 'Bet 20' : m === 'call' ? `Call ${poker.facing}` : m[0]!.toUpperCase() + m.slice(1)}
+                      </button>
+                    ))}
+                    <button className="btn ghost" onClick={() => { const r = pokerLeave(game); setGame(r.state); setMsg(r.message); }}>Leave the table</button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </main>

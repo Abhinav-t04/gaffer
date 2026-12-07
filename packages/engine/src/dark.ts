@@ -85,7 +85,7 @@ export function slotRtp(): number {
 export const RTP = { roulette: 36 / 37, blackjack: 0.987, slots: slotRtp(), rocket: 0.97 } as const;
 
 /** Money changes hands; the board and the Spending Watchdog notice. */
-function settle(s: GameState, rng: Rng, game: string, stake: number, profit: number): string[] {
+export function settle(s: GameState, rng: Rng, game: string, stake: number, profit: number): string[] {
   const d = s.dark;
   const notes: string[] = [];
   const club = userClub(s);
@@ -113,7 +113,7 @@ function settle(s: GameState, rng: Rng, game: string, stake: number, profit: num
   return notes;
 }
 
-function prepareBet(state: GameState, stake: number): { s: GameState; rng: Rng } {
+export function prepareBet(state: GameState, stake: number): { s: GameState; rng: Rng } {
   if (state.sacked) throw new Error('You have been sacked.');
   if (!(stake > 0)) throw new Error('Stake must be positive');
   const s = ensureDark(clone(state));

@@ -246,6 +246,27 @@ export interface GameState {
   academy: Prospect[];
   /** Mentor pairs: young player id -> veteran id. */
   mentors: Record<string, string>;
+  /** Poker night in progress (v1.1), or null. */
+  poker: PokerNight | null;
+}
+
+export interface PokerNight {
+  opponentId: string;
+  chips: number;
+  oppChips: number;
+  deck: Card[];
+  hole: Card[];
+  oppHole: Card[];
+  board: Card[];
+  pot: number;
+  /** pre = before the flop, flop = after it, done = hand over. */
+  stage: 'pre' | 'flop' | 'done';
+  /** The opponent has bet this much and you must call or fold. */
+  facing: number;
+  message: string;
+  hands: number;
+  /** Shown after a showdown. */
+  reveal: boolean;
 }
 
 export type StaffRole = 'assistant' | 'coach' | 'physio' | 'scout' | 'analyst' | 'setpiece';
@@ -356,7 +377,8 @@ export interface DecisionOption {
   /** Extra engine action when picked. */
   action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low'
     | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post'
-    | 'cooperate' | 'stonewall' | 'destroy' | 'blame' | 'report-fix' | 'ignore-fix';
+    | 'cooperate' | 'stonewall' | 'destroy' | 'blame' | 'report-fix' | 'ignore-fix'
+    | 'sponsor-booze' | 'sponsor-bet' | 'detective';
   /** Morale / fitness change for the decision's subject player. */
   playerMorale?: number;
   playerFitness?: number;
