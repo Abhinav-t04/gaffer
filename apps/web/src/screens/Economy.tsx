@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  FREE_AGENT, agentFeeRate, isWindowOpen, makeBid, marketPlayers, overall, playerValue, releasePlayer, renewContract,
+  FREE_AGENT, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, renewContract,
   spendingCapUse, wageDemand, weeklyWages, type GameState, type MarketEntry, type Position,
 } from '@gaffer/engine';
 
@@ -54,6 +54,9 @@ function ListingCard({ m, game, onBid }: { m: MarketEntry; game: GameState; onBi
 export function Transfers({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
   const [group, setGroup] = useState('All');
   const [freeOnly, setFreeOnly] = useState(false);
+  const [loans, setLoans] = useState(false);
+  const [loanMsg, setLoanMsg] = useState('');
+  const loanList = useMemo(() => (loans ? loanTargets(game).slice(0, 18) : []), [game, loans]);
   const [query, setQuery] = useState('');
   const open = isWindowOpen(game);
   const all = useMemo(() => marketPlayers(game), [game]);
@@ -78,8 +81,29 @@ export function Transfers({ game, setGame }: { game: GameState; setGame: (g: Gam
       <div className="nav">
         {Object.keys(GROUPS).map(g => <button key={g} aria-current={g === group ? 'page' : undefined} onClick={() => setGroup(g)}>{g}</button>)}
         <button aria-current={freeOnly ? 'page' : undefined} onClick={() => setFreeOnly(!freeOnly)}>Free agents</button>
+        <button aria-current={loans ? 'page' : undefined} onClick={() => setLoans(!loans)}>Loans</button>
       </div>
-      <div className="grid g3">
+      {loans && (
+        <div className="card">
+          <h2>Loan in</h2>
+          <span className="muted" style={{ fontSize: 14 }}>Squad players other clubs will lend you until the end of the season. You pay an 8% fee and his wage. In January the parent club may recall him.</span>
+          {loanMsg && <div className="banner" role="status">{loanMsg}</div>}
+          <div className="grid g3">
+            {loanList.map(p => {
+              const fee = loanFee(playerValue(p));
+              return (
+                <article key={p.id} className="card" style={{ gap: 6 }}>
+                  <strong>{p.name}</strong>
+                  <span className="muted" style={{ fontSize: 13 }}>{p.pos} · {p.age} · {clubById(game, p.clubId)?.name}</span>
+                  <span className="mono">OVR {overall(p)} · £{p.wage}K/wk · fee £{fee}M</span>
+                  <button className="btn" style={{ minHeight: 38, fontSize: 15 }} disabled={!open} onClick={() => { const r = loanIn(game, p.id, playerValue(p), open); if (r.state !== game) setGame(r.state); setLoanMsg(r.message); }}>Loan him</button>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="grid g3" hidden={loans}>
         {list.map(m => (
           <ListingCard key={m.player.id} m={m} game={game} onBid={(fee, wage) => {
             const { state, result } = makeBid(game, m.player.id, fee, wage);

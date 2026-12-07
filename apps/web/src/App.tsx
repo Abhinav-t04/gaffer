@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
+import { StaffScreen } from './screens/Staff';
 import { Chirpr, Moments } from './screens/Story';
 import { Backroom, Casino } from './screens/Dark';
 import { Legacy } from './screens/Legacy';
@@ -11,7 +12,7 @@ import { load, save, type Screen, type Session, type Settings } from './store';
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
-  { id: 'table', label: 'Table' }, { id: 'cup', label: 'Cup' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
+  { id: 'table', label: 'Table' }, { id: 'cup', label: 'Cup' }, { id: 'transfers', label: 'Transfers' }, { id: 'staff', label: 'Staff' }, { id: 'finances', label: 'Finances' },
   { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' }, { id: 'casino', label: 'Casino' },
   { id: 'backroom', label: 'Backroom' }, { id: 'career', label: 'Career' },
   { id: 'settings', label: 'Settings' },
@@ -71,7 +72,8 @@ export function App() {
         onTutorial={step => setSettings({ ...settings, tutorialStep: step })}
         onResolve={(id, i) => { const r = resolveDecision(game, id, i); setGame(r.state); return r.message; }} onNextSeason={() => setGame(startNextSeason(game))} onNewCareer={newCareer} />}
       {screen === 'matchday' && report && <Matchday game={game} report={report} settings={settings} onDone={() => go('hub')} />}
-      {screen === 'squad' && <Squad game={game} />}
+      {screen === 'squad' && <Squad game={game} setGame={g => setGame(g, 'squad')} />}
+      {screen === 'staff' && <StaffScreen game={game} setGame={g => setGame(g, 'staff')} />}
       {screen === 'tactics' && <Tactics game={game} onChange={(t: Tactic) => setGame({ ...game, tactics: { ...game.tactics, [game.userClubId]: t } }, 'tactics')} />}
       {screen === 'table' && <LeagueTable game={game} />}
       {screen === 'cup' && <CupScreen game={game} />}

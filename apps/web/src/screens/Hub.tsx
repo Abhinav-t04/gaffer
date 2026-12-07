@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, CUP_NAME, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, CUP_NAME, assistantAdvice, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 
 const FOCUS: { id: Focus; note: string }[] = [
@@ -144,6 +144,10 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
               <span style={{ fontSize: 14 }}>Manager: <strong>{game.managers[opp.id]!.name}</strong> <span className="muted">({game.managers[opp.id]!.personality})</span>{(game.grudges[opp.id] ?? 0) > 0 ? <span className="warn"> · grudge {Math.round(game.grudges[opp.id]!)}</span> : ''}</span>
             )}
             <span className="mono muted" style={{ fontSize: 12 }}>Referee {refereeFor(game, fx).name} · {weatherFor(game, fx)}</span>
+            {(() => { const a = assistantAdvice(game, opp.id, fx.home === game.userClubId); return (
+              <span style={{ fontSize: 14, borderLeft: '3px solid var(--link)', paddingLeft: 8 }}>
+                <strong>{game.staff.assistant.name}</strong> <span className="muted">(assistant, {game.staff.assistant.level}★)</span>: “{a.line}” <span className="mono muted">Win chance {a.win}% ±{a.plusMinus}</span>
+              </span>); })()}
             {cupTie && cupOpp && (
               <span className="warn" style={{ fontSize: 14 }}>Midweek: {CUP_NAME} {roundName(cupTie.round ?? 1)}{cupTie.replay ? ' replay' : ''} {cupTie.home === game.userClubId ? 'at home to' : 'away at'} {cupOpp.name}. Two games this week: watch the legs.</span>
             )}

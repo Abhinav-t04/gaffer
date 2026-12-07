@@ -21,6 +21,7 @@ const money = (v: number) => Math.round(v * 10) / 10;
 
 export { hash01 } from './hash';
 import { ensureLeagues, tierClubs, userTier } from './leagues';
+import { ensureSquad, staffLevel, staffWeeklyWages } from './squad';
 import { hash01 } from './hash';
 
 /** Fill fields added after v1 saves were made. */
@@ -33,6 +34,7 @@ export function migrate(state: GameState): GameState {
   ensureDark(s);
   s.career ??= [];
   ensureLeagues(s);
+  ensureSquad(s);
   return s;
 }
 
@@ -84,9 +86,9 @@ export function isWindowOpen(state: GameState): boolean {
 export function marketPlayers(state: GameState): MarketEntry[] {
   const s = migrate(state);
   const cfg = DIFFICULTY[s.difficulty];
-  const err = Math.max(1, Math.round(cfg.scoutError * (1 - (s.gaffer.stats.scouting - 50) / 100)));
+  const err = Math.max(1, Math.round(cfg.scoutError * (1 - (s.gaffer.stats.scouting - 50) / 100) * (1 - 0.12 * (staffLevel(s, 'scout') - 1))));
   return s.players
-    .filter(p => p.clubId !== s.userClubId && p.injuredWeeks === 0)
+    .filter(p => p.clubId !== s.userClubId && p.injuredWeeks === 0 && !p.loan)
     .map(p => {
       const ovr = overall(p);
       const shift = Math.round((hash01(`scout:${p.id}:${s.season}`) - 0.5) * err);
@@ -109,6 +111,7 @@ export function makeBid(state: GameState, playerId: string, fee: number, wage: n
   const s = migrate(clone(state));
   const p = s.players.find(x => x.id === playerId);
   if (!p || p.clubId === s.userClubId) throw new Error('Unknown player');
+  if (p.loan) return { state, result: { status: 'rejected', message: `${p.name} is on loan. Talk to his parent club in the summer.` } };
   if (isTransferBanned(s)) return { state, result: { status: 'closed', message: 'You are under a transfer ban. The Backroom has consequences.' } };
   if (!isWindowOpen(s) && p.clubId !== FREE_AGENT) return { state, result: { status: 'closed', message: 'The transfer window is shut. Free agents only.' } };
   const user = s.clubs.find(c => c.id === s.userClubId)!;
@@ -208,7 +211,7 @@ export function applyFinances(s: GameState): void {
   for (const club of s.clubs) {
     const home = s.fixtures.some(f => f.week === s.week && f.home === club.id);
     const inc = weeklyIncome(s, club, home);
-    const wages = weeklyWages(s, club.id);
+    const wages = money(weeklyWages(s, club.id) + (club.id === s.userClubId ? staffWeeklyWages(s) : 0));
     const net = inc.gate + inc.tv + inc.sponsor - wages;
     club.budget = money(club.budget + net);
     if (club.id === s.userClubId) {

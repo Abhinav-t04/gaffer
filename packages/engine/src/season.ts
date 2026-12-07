@@ -4,6 +4,7 @@ import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
+import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
 import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
 import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
 import { FORMATIONS, pickEleven } from './positions';
@@ -92,6 +93,7 @@ export function newGame(opts: NewGameOptions): GameState {
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
+    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {},
   };
   startCup(state, rng);
   state.rngState = rng.state;
@@ -241,12 +243,20 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       const giant = underdog?.id === id ? underdog.boost * 60 : 0;
       return {
         clubId: id, clubName: clubName(id), squad: s.players.filter(p => p.clubId === id), tactic,
-        edge: giant + (isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge + cupEdge : 0),
+        edge: giant + (isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge + cupEdge + staffEdge(s) : 0),
         confidence: isMe ? s.meters.confidence : 60,
+        ...(isMe ? { setPieces: { ...s.setPieces, coach: staffLevel(s, 'setpiece') } } : {}),
       };
     };
     const opts: MatchOptions = { injuryMultiplier: isUser ? cfg.injuryMultiplier : 1, commentary: isUser, ...(setup?.options ?? {}) };
-    return simulateMatch(rng, side(f.home), side(f.away), opts);
+    const r = simulateMatch(rng, side(f.home), side(f.away), opts);
+    // The physio shortens your injuries: 10% per star above one.
+    const physio = staffLevel(s, 'physio');
+    if (isUser && physio > 1) for (const id of r.injuries) {
+      const p = s.players.find(x => x.id === id && x.clubId === s.userClubId);
+      if (p) p.injuredWeeks = Math.max(1, Math.ceil(p.injuredWeeks * (1 - 0.1 * (physio - 1))));
+    }
+    return r;
   };
 
   for (const f of s.fixtures.filter(x => x.week === s.week && !x.comp)) {
@@ -300,7 +310,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     if (p.yellowCards >= 5) { p.yellowCards = 0; p.suspendedWeeks = Math.max(p.suspendedWeeks, 1); }
     if (p.injuredWeeks > 0) p.injuredWeeks--;
     const isUser = p.clubId === s.userClubId;
-    const rec = MATCH.weeklyRecovery * (isUser ? cfg.staminaRecovery * (1 + (s.gaffer.stats.fitness - 50) / 200) : 1);
+    const rec = MATCH.weeklyRecovery * (isUser ? cfg.staminaRecovery * (1 + (s.gaffer.stats.fitness - 50) / 200) : 1) + (isUser ? 1.5 * (staffLevel(s, 'physio') - 1) : 0);
     p.fitness = clamp(Math.round(p.fitness + rec));
   }
 
@@ -386,6 +396,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     recordSeason(s);
   }
   if (!s.sacked && s.week <= SEASON_WEEKS) {
+    notes.push(...squadWeek(s, rng));
     generateWeekEvents(s, rng);
     generateStoryEvents(s, rng, cfg.badEventShare);
     generateDarkEvents(s, rng);
@@ -413,7 +424,8 @@ export function startNextSeason(state: GameState): GameState {
     const a = p.attrs;
     if (p.age <= 23) {
       const room = Math.max(0, p.potential - (a.att + a.def + a.pac + a.tec + a.men) / 5);
-      const grow = Math.min(room, rng.int(1, p.trait === 'Wonderkid' ? 6 : 4));
+      const mine = p.clubId === s.userClubId || p.loan?.from === s.userClubId;
+      const grow = Math.min(room, rng.int(1, p.trait === 'Wonderkid' ? 6 : 4) + (mine ? growthBonus(s, p) : 0));
       for (const k of ['att', 'def', 'pac', 'tec', 'men'] as const) a[k] = Math.min(99, Math.round(a[k] + grow * (0.6 + rng.next() * 0.8)));
     } else if (p.age >= 31) {
       a.pac = Math.max(20, a.pac - rng.int(1, 4));
@@ -445,6 +457,13 @@ export function startNextSeason(state: GameState): GameState {
   if (up.includes(s.userClubId)) {
     s.meters.boardTrust = Math.min(100, s.meters.boardTrust + 15);
     s.meters.fanMood = Math.min(100, s.meters.fanMood + 15);
+  }
+  const back = endLoans(s);
+  if (back.length) s.log.push(`Back from loan: ${back.join(', ')}.`);
+  s.academy = [];
+  for (const [young, vet] of Object.entries(s.mentors)) {
+    const y = s.players.find(p => p.id === young), v = s.players.find(p => p.id === vet);
+    if (!y || !v || y.age > 21 || y.clubId !== s.userClubId || v.clubId !== s.userClubId) delete s.mentors[young];
   }
   const left = expireContracts(s, rng);
   if (left.length) s.log.push(`Contracts ran out: ${left.join(', ')} left on a free.`);

@@ -35,6 +35,10 @@ export interface Player {
   injuredWeeks: number;
   suspendedWeeks: number;
   yellowCards: number;
+  /** On loan (v1.1): parent club, host club, season it ends. */
+  loan?: { from: string; to: string; season: number };
+  /** Academy graduate signed from an intake (v1.1). */
+  academy?: boolean;
 }
 
 export interface Club {
@@ -234,6 +238,37 @@ export interface GameState {
   career: CareerSeason[];
   /** Added in v1.1: the domestic cup. */
   cup: CupState;
+  /** Added in v1.1: backroom staff, one per role. */
+  staff: Record<StaffRole, StaffMember>;
+  /** Named set-piece takers (player ids); empty = best available. */
+  setPieces: SetPieces;
+  /** This season's academy intake, waiting to be signed or released. */
+  academy: Prospect[];
+  /** Mentor pairs: young player id -> veteran id. */
+  mentors: Record<string, string>;
+}
+
+export type StaffRole = 'assistant' | 'coach' | 'physio' | 'scout' | 'analyst' | 'setpiece';
+
+export interface StaffMember {
+  name: string;
+  /** 1-5 stars. */
+  level: number;
+  /** Weekly wage, £K. */
+  wage: number;
+}
+
+export interface SetPieces {
+  penalties?: string;
+  corners?: string;
+  freeKicks?: string;
+}
+
+export interface Prospect {
+  player: Player;
+  /** Potential as the academy staff see it. */
+  potLow: number;
+  potHigh: number;
 }
 
 export interface CareerSeason {

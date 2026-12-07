@@ -12,6 +12,8 @@ export interface Side {
   edge: number;
   /** Team confidence 0-100. */
   confidence: number;
+  /** Named set-piece takers and the set-piece coach's stars (v1.1). */
+  setPieces?: { penalties?: string; corners?: string; freeKicks?: string; coach?: number };
 }
 
 export interface HalfTimeResult {
@@ -229,8 +231,29 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
         say(minute, 'goal', sideName, `THE HAND OF DIOS. ${s.player.name} punches it in. VAR is off for retro night. The ref gives it!`, s.player.id, 'hand-of-dios');
       }
       if (rng.chance(Math.min(1, rate))) {
-        const shooter = pickShooter(rng, me);
-        let xg = MATCH.baseXg * Math.pow(me.units.att / op.units.def, MATCH.attackExponent) * Math.exp(0.45 * rng.gauss());
+        let shooter = pickShooter(rng, me);
+        // About one chance in five is a set piece: the taker's technique and the set-piece coach matter.
+        const spRoll = rng.next();
+        const sp = spRoll < 0.12 ? 'corner' : spRoll < 0.22 ? 'fk' : null;
+        let spMult = 1, deliverer: Selection | undefined;
+        if (sp) {
+          const named = (id?: string) => (id ? me.xi.find(s => s.player.id === id) : undefined);
+          const outfield = me.xi.filter(s => s.slot.pos !== 'GK');
+          const bestTec = outfield.reduce<Selection | undefined>((a, b) => (!a || b.player.attrs.tec > a.player.attrs.tec ? b : a), undefined);
+          const coach = 1 + 0.05 * ((me.side.setPieces?.coach ?? 1) - 1);
+          if (sp === 'fk') {
+            const taker = named(me.side.setPieces?.freeKicks) ?? bestTec;
+            if (taker) { shooter = taker; spMult = (0.7 + taker.player.attrs.tec / 233) * coach; }
+          } else {
+            deliverer = named(me.side.setPieces?.corners) ?? bestTec;
+            const aerial = outfield.filter(s => s !== deliverer);
+            if (deliverer && aerial.length) {
+              shooter = rng.weighted(aerial, aerial.map(s => Math.max(1, s.player.attrs.def + s.player.attrs.att - 90)));
+              spMult = (0.75 + deliverer.player.attrs.tec / 280) * coach;
+            }
+          }
+        }
+        let xg = MATCH.baseXg * Math.pow(me.units.att / op.units.def, MATCH.attackExponent) * Math.exp(0.45 * rng.gauss()) * spMult;
         if (opT.line === 'High') xg *= 1.12;
         if (opT.line === 'Deep') xg *= 0.9;
         xg = Math.max(MATCH.minXg, Math.min(MATCH.maxXg, xg));
@@ -248,7 +271,10 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
             say(minute, 'disallowed', sideName, `${name} scores, the ball is a yard over the line... and goal-line tech is on strike. NO GOAL. The Ghost Goal strikes again.`, shooter.player.id, 'ghost-goal');
           } else {
             me.goals++;
-            say(minute, 'goal', sideName, line(rng, 'goal', name), shooter.player.id);
+            const text = sp === 'fk' ? `${name} steps up to the free kick... and curls it into the top corner!`
+              : sp === 'corner' && deliverer ? `${deliverer.player.name} whips in the corner and ${name} heads it home!`
+              : line(rng, 'goal', name);
+            say(minute, 'goal', sideName, text, shooter.player.id);
           }
         } else if (rng.chance(MATCH.woodworkShare * (shooter.player.trait === 'Unlucky' ? 2 : 1))) {
           say(minute, 'woodwork', sideName, line(rng, 'woodwork', name), shooter.player.id);
@@ -259,7 +285,8 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
 
       // Penalties
       if (rng.chance(MATCH.penaltyPerTeamMinute * MENTALITY[myT.mentality].own)) {
-        const taker = me.xi.reduce((a, b) => (b.player.attrs.men + b.player.attrs.att > a.player.attrs.men + a.player.attrs.att ? b : a));
+        const taker = me.xi.find(s => s.player.id === me.side.setPieces?.penalties)
+          ?? me.xi.reduce((a, b) => (b.player.attrs.men + b.player.attrs.att > a.player.attrs.men + a.player.attrs.att ? b : a));
         me.xg += 0.76;
         const panenka = userSide === sideName && taker.player.trait === 'Big-game' && fire('panenka', sideName, taker.player.id);
         const conv = panenka ? 0.8 : MATCH.penaltyConversion + (taker.player.attrs.men - 70) / 400;

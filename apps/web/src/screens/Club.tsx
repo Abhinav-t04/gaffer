@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  CUP_NAME, CUP_ROUNDS, CUP_WEEKS, tierName, userTier,
+  CUP_NAME, CUP_ROUNDS, CUP_WEEKS, isWindowOpen, loanOut, recallLoan, setMentor, setTakers, signProspect, tierName, userTier,
   FORMATIONS, clubById, overall, pickEleven, table,
   type FormationName, type GameState, type Line, type Mentality, type Style, type Tactic, type Tempo,
 } from '@gaffer/engine';
@@ -8,34 +8,109 @@ import type { MatchSpeed, Settings } from '../store';
 
 const fitColour = (f: number) => (f >= 0.94 ? 'var(--green)' : f >= 0.84 ? 'var(--yellow)' : 'var(--red)');
 
-export function Squad({ game }: { game: GameState }) {
+export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
+  const [msg, setMsg] = useState('');
   const squad = game.players.filter(p => p.clubId === game.userClubId).sort((a, b) => overall(b) - overall(a));
   const xi = new Set(pickEleven(squad, game.tactics[game.userClubId]!.formation).map(s => s.player.id));
+  const open = isWindowOpen(game);
+  const away = game.players.filter(p => p.loan?.from === game.userClubId);
+  const young = squad.filter(p => p.age <= 21 && !p.loan);
+  const vets = squad.filter(p => (p.age >= 31 || p.trait === 'Veteran') && !p.loan);
+  const run = (r: { state: GameState; message: string }) => { if (r.state !== game) setGame(r.state); setMsg(r.message); };
+  const taker = (k: 'penalties' | 'corners' | 'freeKicks', label: string) => (
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: '1 1 200px' }}>
+      <span className="label">{label}</span>
+      <select value={game.setPieces[k] ?? ''} onChange={e => setGame(setTakers(game, { [k]: e.target.value }))}
+        style={{ minHeight: 40, background: 'var(--chalk)', color: 'var(--ink)', border: 0, padding: '0 8px', fontSize: 15 }}>
+        <option value="">Best available</option>
+        {squad.filter(p => p.pos !== 'GK' || k === 'penalties').map(p => <option key={p.id} value={p.id}>{p.name} ({p.pos}, tec {p.attrs.tec}, men {p.attrs.men})</option>)}
+      </select>
+    </label>
+  );
   return (
-    <div className="card">
-      <h2>Squad</h2>
-      <div className="scroll">
-        <table>
-          <thead><tr><th>Player</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Fitness</th><th className="n">Morale</th><th>Trait</th><th className="n">Deal</th><th className="n">Wage</th><th>Status</th></tr></thead>
-          <tbody>
-            {squad.map(p => (
-              <tr key={p.id}>
-                <td style={{ fontWeight: 600 }}>{p.name}{xi.has(p.id) ? ' ●' : ''}</td>
-                <td className="mono muted">{p.pos}</td>
-                <td className="n">{p.age}</td>
-                <td className="n">{overall(p)}</td>
-                <td className="n" style={{ color: p.fitness < 50 ? 'var(--red)' : p.fitness < 75 ? 'var(--orange)' : undefined }}>{p.fitness}</td>
-                <td className="n" style={{ color: p.morale < 45 ? 'var(--red)' : undefined }}>{p.morale}</td>
-                <td>{p.trait === 'None' ? '' : p.trait}</td>
-                <td className="n">{p.contractYears} yr</td>
-                <td className="n">£{p.wage}K</td>
-                <td>{p.injuredWeeks ? <span className="bad">Injured {p.injuredWeeks} wk</span> : p.suspendedWeeks ? <span className="warn">Banned {p.suspendedWeeks}</span> : ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {msg && <div className="banner" role="status">{msg}</div>}
+      <div className="card">
+        <h2>Squad</h2>
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Player</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Fitness</th><th className="n">Morale</th><th>Trait</th><th className="n">Deal</th><th className="n">Wage</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {squad.map(p => (
+                <tr key={p.id}>
+                  <td style={{ fontWeight: 600 }}>{p.name}{xi.has(p.id) ? ' ●' : ''}</td>
+                  <td className="mono muted">{p.pos}</td>
+                  <td className="n">{p.age}</td>
+                  <td className="n">{overall(p)}</td>
+                  <td className="n" style={{ color: p.fitness < 50 ? 'var(--red)' : p.fitness < 75 ? 'var(--orange)' : undefined }}>{p.fitness}</td>
+                  <td className="n" style={{ color: p.morale < 45 ? 'var(--red)' : undefined }}>{p.morale}</td>
+                  <td>{p.trait === 'None' ? '' : p.trait}{p.academy ? ' · Academy' : ''}</td>
+                  <td className="n">{p.loan ? 'loan' : `${p.contractYears} yr`}</td>
+                  <td className="n">£{p.wage}K</td>
+                  <td>{p.injuredWeeks ? <span className="bad">Injured {p.injuredWeeks} wk</span> : p.suspendedWeeks ? <span className="warn">Banned {p.suspendedWeeks}</span> : p.loan ? <span className="muted">On loan from {clubById(game, p.loan.from)?.short}</span> : ''}</td>
+                  <td>{p.age <= 23 && !p.loan && open && <button className="pill" style={{ minHeight: 32 }} onClick={() => run(loanOut(game, p.id, open))}>Loan out</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <span className="muted" style={{ fontSize: 13 }}>● = in your current starting XI. The XI is picked automatically for the best fit. Players 23 or under can go out on loan while a window is open.</span>
       </div>
-      <span className="muted" style={{ fontSize: 13 }}>● = in your current starting XI. The XI is picked automatically for the best fit.</span>
+
+      <div className="card">
+        <h2>Set-piece takers</h2>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          {taker('penalties', 'Penalties (mentality matters)')}
+          {taker('corners', 'Corners (technique)')}
+          {taker('freeKicks', 'Free kicks (technique)')}
+        </div>
+        <span className="muted" style={{ fontSize: 13 }}>About one chance in five is a corner or free kick. A taker only counts while he is on the pitch. Set-piece coach: {game.staff.setpiece.level}★.</span>
+      </div>
+
+      {game.academy.length > 0 && (
+        <div className="card" style={{ borderTop: '3px solid var(--green)' }}>
+          <h2>Academy intake · season {game.season}</h2>
+          <span className="muted" style={{ fontSize: 14 }}>Sign the ones you believe in. The rest are released at the end of the season. Potential is the staff’s guess: a better scout and Youth development narrow it.</span>
+          <div className="scroll"><table>
+            <thead><tr><th>Prospect</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Potential</th><th>Trait</th><th></th></tr></thead>
+            <tbody>{game.academy.map(pr => (
+              <tr key={pr.player.id}>
+                <td style={{ fontWeight: 600 }}>{pr.player.name}</td><td className="mono muted">{pr.player.pos}</td><td className="n">{pr.player.age}</td>
+                <td className="n">{overall(pr.player)}</td><td className="n">{pr.potLow}–{pr.potHigh}</td><td>{pr.player.trait === 'None' ? '' : pr.player.trait}</td>
+                <td><button className="pill" style={{ minHeight: 32 }} onClick={() => run(signProspect(game, pr.player.id))}>Sign (£2K/wk)</button></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      )}
+
+      <div className="card">
+        <h2>Mentors</h2>
+        <span className="muted" style={{ fontSize: 14 }}>Pair a veteran (31+ or the Veteran trait) with a player 21 or under: about +2 extra growth at season end.</span>
+        {!young.length || !vets.length ? <p className="muted">You need at least one youngster and one veteran.</p> : young.map(y => (
+          <div key={y.id} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+            <span style={{ flex: '1 1 200px' }}>{y.name} <span className="muted">({y.pos}, {y.age})</span></span>
+            <select aria-label={`Mentor for ${y.name}`} value={game.mentors[y.id] ?? ''} onChange={e => run(setMentor(game, y.id, e.target.value || null))}
+              style={{ minHeight: 36, background: 'var(--chalk)', color: 'var(--ink)', border: 0, padding: '0 8px' }}>
+              <option value="">No mentor</option>
+              {vets.map(v => <option key={v.id} value={v.id}>{v.name} ({v.age})</option>)}
+            </select>
+          </div>
+        ))}
+      </div>
+
+      {away.length > 0 && (
+        <div className="card">
+          <h2>Out on loan</h2>
+          {away.map(p => (
+            <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+              <span style={{ flex: 1 }}>{p.name} <span className="muted">at {clubById(game, p.loan!.to)?.name} · OVR {overall(p)}</span></span>
+              {open && <button className="pill" style={{ minHeight: 32 }} onClick={() => run(recallLoan(game, p.id, open))}>Recall</button>}
+            </div>
+          ))}
+          <span className="muted" style={{ fontSize: 13 }}>They come back at season end with about +2 extra growth.</span>
+        </div>
+      )}
     </div>
   );
 }
