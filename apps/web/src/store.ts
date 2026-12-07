@@ -1,6 +1,6 @@
 import type { GameState, WeekReport } from '@gaffer/engine';
 
-export type Screen = 'creator' | 'difficulty' | 'hub' | 'matchday' | 'squad' | 'tactics' | 'table' | 'cup' | 'galaxy' | 'staff' | 'facilities' | 'transfers' | 'finances' | 'chirpr' | 'moments' | 'casino' | 'backroom' | 'career' | 'settings';
+export type Screen = 'creator' | 'difficulty' | 'hub' | 'matchday' | 'squad' | 'tactics' | 'table' | 'cup' | 'galaxy' | 'staff' | 'facilities' | 'more' | 'transfers' | 'finances' | 'chirpr' | 'moments' | 'casino' | 'backroom' | 'career' | 'settings';
 export type MatchSpeed = 'Slow' | 'Normal' | 'Fast' | 'Instant';
 
 export interface Settings {

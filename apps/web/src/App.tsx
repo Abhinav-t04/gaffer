@@ -3,6 +3,7 @@ import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, ret
 import { Finances, Transfers } from './screens/Economy';
 import { StaffScreen } from './screens/Staff';
 import { GalaxyScreen } from './screens/Galaxy';
+import { MorePage, PRIMARY } from './screens/MorePage';
 import { FacilitiesScreen } from './screens/Facilities';
 import { Chirpr, Moments } from './screens/Story';
 import { Backroom, Casino } from './screens/Dark';
@@ -75,9 +76,15 @@ export function App() {
         </div>
       </header>
       {screen !== 'matchday' && (
+        <nav className="tabbar" aria-label="Main">
+          {PRIMARY.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined} onClick={() => { go(t.id); window.scrollTo({ top: 0 }); }}><span aria-hidden="true">{t.icon}</span>{t.label}</button>)}
+          <button aria-current={!PRIMARY.some(t => t.id === screen) ? 'page' : undefined} onClick={() => { go('more'); window.scrollTo({ top: 0 }); }}><span aria-hidden="true">⋯</span>More</button>
+        </nav>
+      )}
+      {screen === 'more' && <MorePage go={s => { go(s); window.scrollTo({ top: 0 }); }} />}
+      {screen !== 'matchday' && (
         <nav className="nav main-nav" aria-label="Sections">
           {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined}
-            ref={el => { if (el && screen === t.id) el.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }}
             onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>
       )}

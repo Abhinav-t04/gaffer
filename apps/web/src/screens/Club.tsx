@@ -6,11 +6,13 @@ import {
 } from '@gaffer/engine';
 import type { MatchSpeed, Settings, TextSize, Theme } from '../store';
 import { DatabaseEditor } from './Database';
+import { ColTabs } from './MorePage';
 
 const fitColour = (f: number) => (f >= 0.94 ? 'var(--green)' : f >= 0.84 ? 'var(--yellow)' : 'var(--red)');
 
 export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
   const [msg, setMsg] = useState('');
+  const [cols, setCols] = useState(1);
   const squad = game.players.filter(p => p.clubId === game.userClubId).sort((a, b) => overall(b) - overall(a));
   const xi = new Set(pickEleven(squad, game.tactics[game.userClubId]!.formation).map(s => s.player.id));
   const open = isWindowOpen(game);
@@ -33,23 +35,24 @@ export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameSta
       {msg && <div className="banner" role="status">{msg}</div>}
       <div className="card">
         <h2>Squad</h2>
+        <ColTabs name="Squad" labels={['Ratings', 'Condition', 'Contract']} value={cols} onChange={setCols} />
         <div className="scroll" tabIndex={0}>
-          <table>
-            <thead><tr><th>Player</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Fitness</th><th className="n">Morale</th><th>Trait</th><th className="n">Deal</th><th className="n">Wage</th><th>Status</th><th></th></tr></thead>
+          <table className={`cg cg-${cols}`}>
+            <thead><tr><th>Player</th><th data-g="1">Pos</th><th className="n" data-g="1">Age</th><th className="n" data-g="1">OVR</th><th className="n" data-g="2">Fitness</th><th className="n" data-g="2">Morale</th><th data-g="1">Trait</th><th className="n" data-g="3">Deal</th><th className="n" data-g="3">Wage</th><th data-g="2">Status</th><th data-g="3"></th></tr></thead>
             <tbody>
               {squad.map(p => (
                 <tr key={p.id}>
                   <td style={{ fontWeight: 600 }}>{p.name}{xi.has(p.id) ? ' ●' : ''}</td>
-                  <td className="mono muted">{p.pos}</td>
-                  <td className="n">{p.age}</td>
-                  <td className="n">{overall(p)}</td>
-                  <td className="n" style={{ color: p.fitness < 50 ? 'var(--red)' : p.fitness < 75 ? 'var(--orange)' : undefined }}>{p.fitness}</td>
-                  <td className="n" style={{ color: p.morale < 45 ? 'var(--red)' : undefined }}>{p.morale}</td>
-                  <td>{p.trait === 'None' ? '' : p.trait}{p.academy ? ' · Academy' : ''}</td>
-                  <td className="n">{p.loan ? 'loan' : `${p.contractYears} yr`}</td>
-                  <td className="n">£{p.wage}K</td>
-                  <td>{p.injuredWeeks ? <span className="bad">Injured {p.injuredWeeks} wk</span> : p.suspendedWeeks ? <span className="warn">Banned {p.suspendedWeeks}</span> : p.loan ? <span className="muted">On loan from {clubById(game, p.loan.from)?.short}</span> : ''}</td>
-                  <td>{p.age <= 23 && !p.loan && open && <button className="pill" style={{ minHeight: 32 }} onClick={() => run(loanOut(game, p.id, open))}>Loan out</button>}</td>
+                  <td className="mono muted" data-g="1">{p.pos}</td>
+                  <td className="n" data-g="1">{p.age}</td>
+                  <td className="n" data-g="1">{overall(p)}</td>
+                  <td className="n" data-g="2" style={{ color: p.fitness < 50 ? 'var(--red)' : p.fitness < 75 ? 'var(--orange)' : undefined }}>{p.fitness}</td>
+                  <td className="n" data-g="2" style={{ color: p.morale < 45 ? 'var(--red)' : undefined }}>{p.morale}</td>
+                  <td data-g="1">{p.trait === 'None' ? '' : p.trait}{p.academy ? ' · Academy' : ''}</td>
+                  <td className="n" data-g="3">{p.loan ? 'loan' : `${p.contractYears} yr`}</td>
+                  <td className="n" data-g="3">£{p.wage}K</td>
+                  <td data-g="2">{p.injuredWeeks ? <span className="bad">Injured {p.injuredWeeks} wk</span> : p.suspendedWeeks ? <span className="warn">Banned {p.suspendedWeeks}</span> : p.loan ? <span className="muted">On loan from {clubById(game, p.loan.from)?.short}</span> : ''}</td>
+                  <td data-g="3">{p.age <= 23 && !p.loan && open && <button className="pill" style={{ minHeight: 32 }} onClick={() => run(loanOut(game, p.id, open))}>Loan out</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -72,13 +75,13 @@ export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameSta
         <div className="card" style={{ borderTop: '3px solid var(--green)' }}>
           <h2>Academy intake · season {game.season}</h2>
           <span className="muted" style={{ fontSize: 14 }}>Sign the ones you believe in. The rest are released at the end of the season. Potential is the staff’s guess: a better scout and Youth development narrow it.</span>
-          <div className="scroll" tabIndex={0}><table>
-            <thead><tr><th>Prospect</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Potential</th><th>Trait</th><th></th></tr></thead>
+          <div className="scroll" tabIndex={0}><table className="cg cg-1">
+            <thead><tr><th>Prospect</th><th data-g="1">Pos</th><th className="n" data-g="2">Age</th><th className="n" data-g="1">OVR</th><th className="n" data-g="1">Potential</th><th data-g="2">Trait</th><th data-g="1"></th></tr></thead>
             <tbody>{game.academy.map(pr => (
               <tr key={pr.player.id}>
-                <td style={{ fontWeight: 600 }}>{pr.player.name}</td><td className="mono muted">{pr.player.pos}</td><td className="n">{pr.player.age}</td>
-                <td className="n">{overall(pr.player)}</td><td className="n">{pr.potLow}–{pr.potHigh}</td><td>{pr.player.trait === 'None' ? '' : pr.player.trait}</td>
-                <td><button className="pill" style={{ minHeight: 32 }} onClick={() => run(signProspect(game, pr.player.id))}>Sign (£2K/wk)</button></td>
+                <td style={{ fontWeight: 600 }}>{pr.player.name}<div className="show-mobile muted" style={{ fontSize: 12, fontWeight: 400 }}>Age {pr.player.age}{pr.player.trait !== 'None' ? ` · ${pr.player.trait}` : ''}</div></td><td className="mono muted" data-g="1">{pr.player.pos}</td><td className="n" data-g="2">{pr.player.age}</td>
+                <td className="n" data-g="1">{overall(pr.player)}</td><td className="n" data-g="1">{pr.potLow}–{pr.potHigh}</td><td data-g="2">{pr.player.trait === 'None' ? '' : pr.player.trait}</td>
+                <td data-g="1"><button className="pill" onClick={() => run(signProspect(game, pr.player.id))} aria-label={`Sign ${pr.player.name} for £2K a week`}>Sign<span className="hide-mobile"> (£2K/wk)</span></button></td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -172,6 +175,7 @@ export function Tactics({ game, onChange }: { game: GameState; onChange: (t: Tac
 export function LeagueTable({ game }: { game: GameState }) {
   const mine = userTier(game);
   const [tier, setTier] = useState<1 | 2>(mine);
+  const [cols, setCols] = useState(1);
   const t = table(game, tier);
   const zone = (i: number) => (tier === 1 && i >= 17 ? 'var(--red)' : tier === 2 && i < 3 ? 'var(--green)' : undefined);
   return (
@@ -183,15 +187,16 @@ export function LeagueTable({ game }: { game: GameState }) {
         </div>
       </div>
       <span className="muted" style={{ fontSize: 13 }}>{tier === 1 ? 'Bottom three go down to the Second Division.' : 'Top three go up to the Hyperleague.'}</span>
+      <ColTabs name="League table" labels={['W / D / L', 'Played and goals']} value={cols} onChange={setCols} />
       <div className="scroll" tabIndex={0}>
-        <table>
-          <thead><tr><th>#</th><th>Club</th><th className="n">P</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GF</th><th className="n">GA</th><th className="n">GD</th><th className="n">Pts</th></tr></thead>
+        <table className={`cg cg-${cols}`}>
+          <thead><tr><th>#</th><th>Club</th><th className="n" data-g="2">P</th><th className="n" data-g="1">W</th><th className="n" data-g="1">D</th><th className="n" data-g="1">L</th><th className="n" data-g="2">GF</th><th className="n" data-g="2">GA</th><th className="n">GD</th><th className="n">Pts</th></tr></thead>
           <tbody>
             {t.map((r, i) => (
               <tr key={r.clubId} className={r.clubId === game.userClubId ? 'me' : ''}>
                 <td className="mono" style={{ boxShadow: zone(i) ? `inset 3px 0 0 ${zone(i)}` : undefined }}>{i + 1}</td><td>{clubById(game, r.clubId)?.name}</td>
-                <td className="n">{r.played}</td><td className="n">{r.won}</td><td className="n">{r.drawn}</td><td className="n">{r.lost}</td>
-                <td className="n">{r.gf}</td><td className="n">{r.ga}</td><td className="n">{r.gf - r.ga}</td><td className="n" style={{ fontWeight: 700 }}>{r.points}</td>
+                <td className="n" data-g="2">{r.played}</td><td className="n" data-g="1">{r.won}</td><td className="n" data-g="1">{r.drawn}</td><td className="n" data-g="1">{r.lost}</td>
+                <td className="n" data-g="2">{r.gf}</td><td className="n" data-g="2">{r.ga}</td><td className="n">{r.gf - r.ga}</td><td className="n" style={{ fontWeight: 700 }}>{r.points}</td>
               </tr>
             ))}
           </tbody>

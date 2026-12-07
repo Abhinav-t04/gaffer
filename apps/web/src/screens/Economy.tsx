@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { HagglePanel, PieCard } from './Haggle';
+import { ColTabs } from './MorePage';
 import {
   FREE_AGENT, MARS_COST, MARS_WEEKS, marsTrip, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, haggleStart,
   spendingCapUse, wageDemand, weeklyWages, type GameState, type MarketEntry, type Position,
@@ -123,6 +124,7 @@ export function Transfers({ game, setGame }: { game: GameState; setGame: (g: Gam
 }
 
 export function Finances({ game, setGame }: { game: GameState; setGame: (g: GameState) => void }) {
+  const [cCols, setCCols] = useState(1);
   const [msg, setMsg] = useState('');
   const club = game.clubs.find(c => c.id === game.userClubId)!;
   const cap = spendingCapUse(game);
@@ -144,19 +146,20 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
         <HagglePanel key={game.haggle?.playerId ?? 'none'} game={game} setGame={setGame} onResult={setMsg} />
         <div className="card">
           <h2>Contracts</h2>
+          <ColTabs name="Contracts" labels={['Pay', 'Value', 'Actions']} value={cCols} onChange={setCCols} />
           {msg && <span className="warn" style={{ fontSize: 14 }}>{msg}</span>}
           <div className="scroll" tabIndex={0}>
-            <table>
-              <thead><tr><th>Player</th><th className="n">OVR</th><th className="n">Age</th><th className="n">Years left</th><th className="n">Wage</th><th className="n">Wants</th><th className="n">Value</th><th /></tr></thead>
+            <table className={`cg cg-${cCols}`}>
+              <thead><tr><th>Player</th><th className="n" data-g="2">OVR</th><th className="n" data-g="2">Age</th><th className="n" data-g="1">Years</th><th className="n" data-g="1">Wage</th><th className="n" data-g="1">Wants</th><th className="n" data-g="2">Value</th><th data-g="3" /></tr></thead>
               <tbody>
                 {squad.map(p => {
                   const want = wageDemand(game, p);
                   return (
                     <tr key={p.id}>
-                      <td style={{ fontWeight: 600 }}>{p.name}</td><td className="n">{overall(p)}</td><td className="n">{p.age}</td>
-                      <td className="n" style={{ color: p.contractYears <= 1 ? 'var(--orange)' : undefined }}>{p.contractYears}</td>
-                      <td className="n">£{p.wage}K</td><td className="n">£{want}K</td><td className="n">£{playerValue(p)}M</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td style={{ fontWeight: 600 }}>{p.name}</td><td className="n" data-g="2">{overall(p)}</td><td className="n" data-g="2">{p.age}</td>
+                      <td className="n" data-g="1" style={{ color: p.contractYears <= 1 ? 'var(--orange)' : undefined }}>{p.contractYears}</td>
+                      <td className="n" data-g="1">£{p.wage}K</td><td className="n" data-g="1">£{want}K</td><td className="n" data-g="2">£{playerValue(p)}M</td>
+                      <td data-g="3" style={{ whiteSpace: 'nowrap' }}>
                         <button className="pill" onClick={() => { try { setGame(haggleStart(game, p.id)); setMsg(''); } catch (e) { setMsg((e as Error).message); } }}>Negotiate</button>{' '}
                         <button className="pill" onClick={() => { try { setGame(releasePlayer(game, p.id)); setMsg(`Released ${p.name}.`); } catch (e) { setMsg((e as Error).message); } }}>Release</button>
                       </td>

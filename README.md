@@ -22,7 +22,7 @@ All clubs, players and money are fictional parodies. There is no real-money gamb
 | Story | 22 random events (mascot brawls included), a weekly tabloid front page, 17 Legends moments inspired by football history (retold with made-up names), rival managers with personalities and grudges, the Chirpr fan feed, trophy parades that go wrong |
 | Dark side | Lucky Boot Casino (roulette, blackjack, slots, crash, robo-dog racing) with real, shown odds; poker night against your own players; the Backroom with bribes, Heat, Evidence, investigations and sanctions |
 | Legacy | Multi-season careers, a legacy score, 22 achievements, moment cards, a Hall of Fame kept on your device, a daily challenge seed and a shareable season card |
-| Comfort | Plays on phones in portrait (sticky swipeable tabs, a pinned Play bar), four colour themes (Pitch, Night, Retro, High contrast), three text sizes, match speed, save export and import, and a JSON database editor whose edits stay in your browser |
+| Comfort | Plays on phones in portrait with no sideways scrolling (a bottom tab bar, a More page, column tabs on wide tables, a pinned Play bar), four colour themes (Pitch, Night, Retro, High contrast), three text sizes, match speed, save export and import, and a JSON database editor whose edits stay in your browser |
 
 Adult humour is on by default. A Family-friendly switch in Settings swaps every adult feature for a clean version without changing the numbers.
 

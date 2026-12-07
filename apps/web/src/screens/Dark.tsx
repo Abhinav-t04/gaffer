@@ -84,7 +84,7 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
                     style={{ minHeight: 38, background: numColour(n), border: `2px solid ${bet.type === 'number' && bet.value === n ? 'var(--yellow)' : 'transparent'}`, fontFamily: 'var(--mono)', fontSize: 13 }}>{n}</button>
                 ))}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 6 }}>
                 {OUTSIDE.map(o => (
                   <button key={o} aria-pressed={bet.type === o} onClick={() => setBet({ type: o } as RouletteBet)}
                     style={{ minHeight: 42, fontWeight: 700, background: o === 'Red' ? '#C8102E' : o === 'Black' ? '#1A1A1A' : '#0A3A26', border: `2px solid ${bet.type === o ? 'var(--yellow)' : 'var(--line)'}` }}>{o}</button>
@@ -115,8 +115,8 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
           {tab === 'Slots' && (
             <>
               <h2>Golden Boot slots</h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 130px)', gap: 10, background: purple.bg, border: '4px solid var(--yellow)', padding: 12, alignSelf: 'flex-start' }}>
-                {reels.map((r, i) => <div key={i} style={{ height: 130, background: SYM_STYLE[r][0], color: SYM_STYLE[r][1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontSize: 30, fontWeight: 800 }}>{r}</div>)}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 130px))', gap: 10, background: purple.bg, border: '4px solid var(--yellow)', padding: 12, alignSelf: 'flex-start', maxWidth: '100%' }}>
+                {reels.map((r, i) => <div key={i} style={{ aspectRatio: '1', minWidth: 0, overflow: 'hidden', background: SYM_STYLE[r][0], color: SYM_STYLE[r][1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontSize: 'clamp(16px, 6vw, 30px)', fontWeight: 800 }}>{r}</div>)}
               </div>
               <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = run('Slots', () => playSlots(game, stake)); if (r) setReels(r.reels); }}>Pull the lever</button>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>

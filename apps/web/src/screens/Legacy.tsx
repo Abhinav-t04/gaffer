@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ACHIEVEMENTS, careerSummary, clubById, roundName, tierName, type GameState } from '@gaffer/engine';
 import { SeasonCard } from './SeasonCard';
+import { ColTabs } from './MorePage';
 import { addToHall, collect, loadHall, type HallEntry } from '../store';
 
 export function careerId(g: GameState): string {
@@ -16,6 +17,7 @@ export function hallEntry(g: GameState): HallEntry {
 }
 
 export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: () => void }) {
+  const [sCols, setSCols] = useState(1);
   const s = careerSummary(game);
   const ended = s.status !== 'active';
   const hall = useMemo(() => (ended ? addToHall(hallEntry(game)) : loadHall()), [ended, game]);
@@ -54,16 +56,17 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
         </div>
         <div className="card">
           <h2>Season by season</h2>
-          <div className="scroll" tabIndex={0}><table>
-            <thead><tr><th>Season</th><th>Club</th><th>League</th><th className="n">Finish</th><th>Cup</th><th className="n">Pts</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GD</th></tr></thead>
+          <ColTabs name="Seasons" labels={['Finish', 'Record', 'Club']} value={sCols} onChange={setSCols} />
+          <div className="scroll" tabIndex={0}><table className={`cg cg-${sCols}`}>
+            <thead><tr><th>Season</th><th data-g="3">Club</th><th data-g="1">League</th><th className="n" data-g="1">Finish</th><th data-g="1">Cup</th><th className="n" data-g="2">Pts</th><th className="n" data-g="2">W</th><th className="n" data-g="2">D</th><th className="n" data-g="2">L</th><th className="n" data-g="2">GD</th></tr></thead>
             <tbody>
               {s.seasons.map(r => (
                 <tr key={r.season}>
-                  <td className="mono">{r.season}{r.partial ? ' (so far)' : ''}</td><td>{clubById(game, r.clubId)?.name}</td>
-                  <td>{tierName(r.tier ?? 1)}</td>
-                  <td className="n" style={{ color: r.position === 1 && !r.partial ? 'var(--yellow)' : undefined }}>{r.position}{r.position === 1 && !r.partial ? ' (champions)' : ''}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</td>
-                  <td>{r.cup === 6 ? 'Winners' : r.cup ? roundName(r.cup) : '–'}</td>
-                  <td className="n">{r.points}</td><td className="n">{r.won}</td><td className="n">{r.drawn}</td><td className="n">{r.lost}</td><td className="n">{r.gf - r.ga}</td>
+                  <td className="mono">{r.season}{r.partial ? ' (so far)' : ''}</td><td data-g="3">{clubById(game, r.clubId)?.name}</td>
+                  <td data-g="1">{tierName(r.tier ?? 1)}</td>
+                  <td className="n" data-g="1" style={{ color: r.position === 1 && !r.partial ? 'var(--yellow)' : undefined }}>{r.position}{r.position === 1 && !r.partial ? ' (champions)' : ''}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</td>
+                  <td data-g="1">{r.cup === 6 ? 'Winners' : r.cup ? roundName(r.cup) : '–'}</td>
+                  <td className="n" data-g="2">{r.points}</td><td className="n" data-g="2">{r.won}</td><td className="n" data-g="2">{r.drawn}</td><td className="n" data-g="2">{r.lost}</td><td className="n" data-g="2">{r.gf - r.ga}</td>
                 </tr>
               ))}
               {!s.seasons.length && <tr><td colSpan={10} className="muted">No matches yet.</td></tr>}
