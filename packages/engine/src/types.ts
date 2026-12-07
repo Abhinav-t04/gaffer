@@ -277,6 +277,10 @@ export interface GameState {
   mentors: Record<string, string>;
   /** Poker night in progress (v1.1), or null. */
   poker: PokerNight | null;
+  /** v1.2: your club's facilities and any building work. */
+  facilities: { levels: Record<Facility, number>; build: { facility: Facility; weeksLeft: number } | null };
+  /** v1.2: who owns the club. */
+  owner: { type: OwnerType; since: number };
   /** v1.2: the Galaxy Cup this season. */
   galaxy: GalaxyState;
   /** v1.2: reports from the last few international breaks. */
@@ -322,6 +326,9 @@ export interface Haggle {
 
 
 export interface IntlBreak { season: number; afterWeek: number; lines: { text: string; tone: 'good' | 'bad' | 'mixed' }[] }
+
+export type Facility = 'stadium' | 'training' | 'medical' | 'academy';
+export type OwnerType = 'Owner AI' | 'Megacorp' | 'Fan co-op' | 'Crypto bro';
 
 export type StaffRole = 'assistant' | 'coach' | 'physio' | 'scout' | 'analyst' | 'setpiece';
 

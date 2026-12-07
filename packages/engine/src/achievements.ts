@@ -22,6 +22,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'double', name: 'The Double', desc: 'League and cup in the same season.', check: s => s.career.some(c => c.position === 1 && (c.tier ?? 1) === 1 && c.cup === 6) },
   { id: 'giant-killer', name: 'Giant-killer', desc: 'Knock a club with 15+ more reputation out of the cup.', check: s => s.fixtures.some(f => f.comp === 'cup' && f.winner === s.userClubId && (s.clubs.find(c => c.id === (f.home === s.userClubId ? f.away : f.home))?.rep ?? 0) >= (s.clubs.find(c => c.id === s.userClubId)?.rep ?? 0) + 15) },
   { id: 'galaxy', name: 'Kings of the Galaxy', desc: 'Win the Galaxy Cup.', check: s => s.flags.galaxyWon !== undefined },
+  { id: 'stadium', name: 'Theatre of Hover-Dreams', desc: 'Build the stadium to level 5.', check: s => (s.facilities?.levels.stadium ?? 3) >= 5 },
+  { id: 'rug-pull', name: 'Rugged', desc: 'Survive a crypto owner vanishing with the money.', check: s => s.flags.rugPull !== undefined },
   { id: 'promoted', name: 'Up we go', desc: 'Win promotion from the Second Division.', check: s => s.career.some(c => c.move === 'up') },
   { id: 'survivor', name: 'Survived Christmas', desc: 'Finish a season on Sacked by Christmas.', check: s => s.difficulty === 'Sacked by Christmas' && s.career.length > 0 },
   { id: 'decade', name: 'A decade in the dugout', desc: 'Reach season 10.', check: s => s.season >= 10 },

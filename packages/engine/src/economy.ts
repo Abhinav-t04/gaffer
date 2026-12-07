@@ -22,6 +22,7 @@ const money = (v: number) => Math.round(v * 10) / 10;
 export { hash01 } from './hash';
 import { ensureLeagues, tierClubs, userTier } from './leagues';
 import { ensureSquad, staffLevel, staffWeeklyWages } from './squad';
+import { defaultFacilities, stadiumGate } from './facilities';
 import { applySponsor, detectiveMoment, sponsorBonus, standClosed } from './extras';
 import { hash01 } from './hash';
 
@@ -40,6 +41,8 @@ export function migrate(state: GameState): GameState {
   s.achievements ??= {};
   s.haggle ??= null;
   s.intlBreaks ??= [];
+  s.facilities ??= defaultFacilities();
+  s.owner ??= { type: 'Owner AI', since: s.season };
   s.galaxy ??= { season: s.season, groups: [], round: 7, userBest: 0 };
   return s;
 }
@@ -194,7 +197,7 @@ export function weeklyIncome(state: GameState, club: Club, home: boolean): { gat
   const me = club.id === state.userClubId;
   const closed = me && standClosed(state) ? 0.5 : 1;
   return {
-    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200) * closed * (me ? [0.94, 0.97, 1, 1.03, 1.05][(state.flags.pie ?? 3) - 1]! : 1)) : 0,
+    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200) * closed * (me ? [0.94, 0.97, 1, 1.03, 1.05][(state.flags.pie ?? 3) - 1]! * stadiumGate(state) : 1)) : 0,
     // The Second Division's TV deal is a fraction of the Hyperleague's.
     tv: money((0.4 + club.rep * 0.01) * ((club.tier ?? 1) === 2 ? 0.45 : 1)),
     sponsor: money((0.1 + club.rep * 0.003) * ((club.tier ?? 1) === 2 ? 0.7 : 1) + (me ? sponsorBonus(state).perWeek : 0)),

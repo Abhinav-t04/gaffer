@@ -10,6 +10,7 @@ export * from './analytics';
 export * from './clubhouse';
 export * from './intl';
 export * from './galaxy';
+export * from './facilities';
 export { FORMATIONS, GROUP, positionFit, ratingAs, overall, pickEleven, unitStrength } from './positions';
 export { simulateMatch, triangle } from './match';
 export type { MatchOptions, HalfTimeResult, Side } from './match';

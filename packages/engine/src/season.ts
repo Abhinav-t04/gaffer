@@ -7,6 +7,7 @@ import { recordSeason } from './legacy';
 import { checkAchievements } from './achievements';
 import { pieWeek } from './clubhouse';
 import { galaxyClubName, galaxySquad, galaxyTactic, isGalaxyClub, playGalaxyWeek, startGalaxy } from './galaxy';
+import { defaultFacilities, facilitiesWeek, facilityLevel, ownerPatience } from './facilities';
 import { BREAK_AFTER, internationalBreak, nationalJobOffer, summerTournament } from './intl';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
@@ -100,6 +101,7 @@ export function newGame(opts: NewGameOptions): GameState {
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
     staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {}, haggle: null, intlBreaks: [],
     galaxy: { season: 1, groups: [], round: 7, userBest: 0 },
+    facilities: defaultFacilities(), owner: { type: 'Owner AI', since: 1 },
   };
   startCup(state, rng);
   startGalaxy(state, rng, tierClubs(state, 1).sort((a, b) => b.rep - a.rep).slice(0, 4).map(c => c.id));
@@ -279,9 +281,10 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     const r = simulateMatch(rng, side(f.home), side(f.away), opts);
     // The physio shortens your injuries: 10% per star above one.
     const physio = staffLevel(s, 'physio');
-    if (isUser && physio > 1) for (const id of r.injuries) {
+    const medical = facilityLevel(s, 'medical');
+    if (isUser && (physio > 1 || medical !== 2)) for (const id of r.injuries) {
       const p = s.players.find(x => x.id === id && x.clubId === s.userClubId);
-      if (p) p.injuredWeeks = Math.max(1, Math.ceil(p.injuredWeeks * (1 - 0.1 * (physio - 1))));
+      if (p) p.injuredWeeks = Math.max(1, Math.ceil(p.injuredWeeks * (1 - 0.1 * (physio - 1)) * (1 - 0.08 * (medical - 2))));
     }
     return r;
   };
@@ -351,11 +354,12 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     if (p.yellowCards >= 5) { p.yellowCards = 0; p.suspendedWeeks = Math.max(p.suspendedWeeks, 1); }
     if (p.injuredWeeks > 0) p.injuredWeeks--;
     const isUser = p.clubId === s.userClubId;
-    const rec = MATCH.weeklyRecovery * (isUser ? cfg.staminaRecovery * (1 + (s.gaffer.stats.fitness - 50) / 200) : 1) + (isUser ? 1.5 * (staffLevel(s, 'physio') - 1) : 0);
+    const rec = MATCH.weeklyRecovery * (isUser ? cfg.staminaRecovery * (1 + (s.gaffer.stats.fitness - 50) / 200) : 1) + (isUser ? 1.5 * (staffLevel(s, 'physio') - 1) + 1.5 * (facilityLevel(s, 'training') - 2) : 0);
     p.fitness = clamp(Math.round(p.fitness + rec));
   }
 
   applyFinances(s);
+  notes.push(...facilitiesWeek(s, rng));
   const pieNote = pieWeek(s, s.fixtures.some(f => !f.comp && f.week === s.week && f.home === s.userClubId));
   if (pieNote) notes.push(pieNote);
 
@@ -374,7 +378,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       m.confidence = clamp(m.confidence - 1); m.boardTrust = clamp(m.boardTrust - 0.5);
     } else {
       m.spirit = clamp(m.spirit - 5 * motivation); m.confidence = clamp(m.confidence - 7);
-      m.fanMood = clamp(m.fanMood - 5); m.boardTrust = clamp(m.boardTrust - 4 * cfg.boardHarshness); s.lossStreak++;
+      m.fanMood = clamp(m.fanMood - 5); m.boardTrust = clamp(m.boardTrust - 4 * cfg.boardHarshness * ownerPatience(s)); s.lossStreak++;
     }
     if (theirs === 0) s.gafferPoints += Math.round(5 * gp);
     if (s.gaffer.backstory === 'Influencer') m.fanMood = Math.max(40, m.fanMood);
@@ -393,7 +397,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   const position = t.findIndex(r => r.clubId === s.userClubId) + 1;
   if (s.week >= 6) {
     const expected = tierClubs(s, myTier).sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
-    s.meters.boardTrust = clamp(s.meters.boardTrust + (expected - position) * 0.15 * (position > expected ? cfg.boardHarshness : 1));
+    s.meters.boardTrust = clamp(s.meters.boardTrust + (expected - position) * 0.15 * (position > expected ? cfg.boardHarshness * ownerPatience(s) : 1));
   }
   const m = s.meters;
   // Stamina meter = fitness of the likely starting XI, so a tired first team is not hidden by a fresh bench.

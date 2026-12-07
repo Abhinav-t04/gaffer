@@ -130,7 +130,8 @@ export function runIntake(s: GameState, rng: Rng): Prospect[] {
   ensureSquad(s);
   const youth = s.gaffer.stats.youth;
   const coach = staffLevel(s, 'coach');
-  const rep = userClub(s).rep;
+  const academyLvl = s.facilities?.levels.academy ?? 2;
+  const rep = userClub(s).rep + (academyLvl - 2) * 3;
   let n = s.players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0);
   const out: Prospect[] = [];
   for (let i = 0; i < 5; i++) {
@@ -140,7 +141,7 @@ export function runIntake(s: GameState, rng: Rng): Prospect[] {
     p.age = rng.int(16, 17);
     p.trait = rng.chance(0.15 + (youth - 50) / 400 + (coach - 1) * 0.03) ? 'Wonderkid' : p.trait === 'Veteran' ? 'None' : p.trait;
     const ovr = overall(p);
-    p.potential = Math.min(99, Math.round(ovr + rng.int(10, 26) + (p.trait === 'Wonderkid' ? 10 : 0) + (youth - 50) * 0.1));
+    p.potential = Math.min(99, Math.round(ovr + rng.int(10, 26) + (p.trait === 'Wonderkid' ? 10 : 0) + (youth - 50) * 0.1 + (academyLvl - 2) * 2));
     p.wage = 2; p.contractYears = 3; p.academy = true; p.morale = 75;
     const err = Math.max(2, 14 - (staffLevel(s, 'scout') - 1) * 3 - Math.round((youth - 50) / 10));
     const shift = Math.round((rng.next() - 0.5) * err);
@@ -180,7 +181,7 @@ export function setMentor(state: GameState, youngId: string, veteranId: string |
 /** Extra season-end growth for one of your players: coach, youth stat, mentor and loan minutes. */
 export function growthBonus(s: GameState, p: Player): number {
   if (p.age > 24) return 0;
-  let b = 0.5 * (staffLevel(s, 'coach') - 1) + Math.max(0, s.gaffer.stats.youth - 50) / 25;
+  let b = 0.5 * (staffLevel(s, 'coach') - 1) + Math.max(0, s.gaffer.stats.youth - 50) / 25 + 0.4 * ((s.facilities?.levels.training ?? 2) - 2);
   const mentor = s.mentors?.[p.id];
   if (mentor && s.players.some(x => x.id === mentor && x.clubId === s.userClubId)) b += 2;
   if (p.loan && p.loan.from === s.userClubId) b += 2;
