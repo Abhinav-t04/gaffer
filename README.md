@@ -59,6 +59,21 @@ docs              screenshots and the gameplay GIF
 
 Each minute, a side creates a chance with probability `0.12 x (midfield ratio)^0.9 x mentality x edges`, and scores it with probability `xG x finishing x confidence`, where xG comes from attack against defence. That gives about 2.9 goals a match, 42% home wins, 24% draws and 33% away wins, with the weakest clubs beating the strongest about 16% of the time.
 
+### Balancing (1,000 simulated seasons per row)
+
+| Difficulty | Style | Sacked in season 1 | Sacked before week 17 | Avg finish (survivors) | Gaffer Points earned |
+| --- | --- | --- | --- | --- | --- |
+| Sunday League | average | 1.7% | 0.2% | 5.9 | 697 |
+| Sunday League | good | 0.0% | 0.0% | 2.3 | 816 |
+| Gaffer | average | 16.5% | 4.5% | 5.0 | 385 |
+| Gaffer | good | 4.2% | 1.5% | 2.8 | 477 |
+| Hard Graft | average | 47.9% | 14.3% | 7.6 | 167 |
+| Hard Graft | good | 7.8% | 2.5% | 3.6 | 328 |
+| Sacked by Christmas | average | 97.3% | 68.8% | 5.1 | -21 |
+| Sacked by Christmas | good | 65.4% | 33.5% | 3.2 | 86 |
+
+Manchester Untied, starting reputation 5th. "Average" picks balanced actions; "good" also rotates tired players and matches tactics to the opponent. Reproduce with `npm run harness -- 1000`.
+
 ### The odds in the casino
 
 | Game | Return to player |
