@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, CUP_NAME, assistantAdvice, frontPage, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, BREAK_AFTER, CUP_NAME, assistantAdvice, frontPage, intlReport, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 import { MatchAnalytics } from './Analytics';
 
@@ -95,6 +95,26 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
         </div>
 
         {!seasonOver && game.pending.length > 0 && <Decisions game={game} onResolve={onResolve} />}
+        {(() => {
+          const b = intlReport(game);
+          if (!b || b.season !== game.season || game.week - b.afterWeek > 2) return null;
+          const icon = { good: '▲', bad: '▼', mixed: '●' } as const;
+          const col = { good: 'var(--green)', bad: 'var(--red)', mixed: 'var(--muted)' } as const;
+          return (
+            <div className="card" style={{ borderTop: '3px solid var(--link)' }} role="region" aria-label="International break report">
+              <span className="label" style={{ color: 'var(--link)' }}>International break · after week {b.afterWeek} · out of your hands</span>
+              <h2>While you were away</h2>
+              {b.lines.map((l, i) => (
+                <div key={i} style={{ display: 'flex', gap: 10, fontSize: 15, borderTop: '1px solid var(--line)', paddingTop: 6 }}>
+                  <span style={{ color: col[l.tone] }} aria-label={l.tone}>{icon[l.tone]}</span><span>{l.text}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+        {!seasonOver && BREAK_AFTER.includes(game.week) && (
+          <div className="banner" role="status">International break after this match. Your best players will be away, and you will not control what happens to them.</div>
+        )}
 
         {seasonOver ? (
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>

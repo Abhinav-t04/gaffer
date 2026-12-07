@@ -8,6 +8,7 @@ export * from './extras';
 export * from './achievements';
 export * from './analytics';
 export * from './clubhouse';
+export * from './intl';
 export { FORMATIONS, GROUP, positionFit, ratingAs, overall, pickEleven, unitStrength } from './positions';
 export { simulateMatch, triangle } from './match';
 export type { MatchOptions, HalfTimeResult, Side } from './match';

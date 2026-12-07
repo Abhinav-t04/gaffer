@@ -267,6 +267,8 @@ export interface GameState {
   mentors: Record<string, string>;
   /** Poker night in progress (v1.1), or null. */
   poker: PokerNight | null;
+  /** v1.2: reports from the last few international breaks. */
+  intlBreaks: IntlBreak[];
   /** Contract talks in progress (v1.1), or null. */
   haggle: Haggle | null;
   /** Achievements earned this career: id -> when. */
@@ -306,6 +308,8 @@ export interface Haggle {
   message: string;
 }
 
+
+export interface IntlBreak { season: number; afterWeek: number; lines: { text: string; tone: 'good' | 'bad' | 'mixed' }[] }
 
 export type StaffRole = 'assistant' | 'coach' | 'physio' | 'scout' | 'analyst' | 'setpiece';
 
@@ -416,7 +420,7 @@ export interface DecisionOption {
   action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low'
     | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post'
     | 'cooperate' | 'stonewall' | 'destroy' | 'blame' | 'report-fix' | 'ignore-fix'
-    | 'sponsor-booze' | 'sponsor-bet' | 'detective';
+    | 'sponsor-booze' | 'sponsor-bet' | 'detective' | 'national-yes';
   /** Morale / fitness change for the decision's subject player. */
   playerMorale?: number;
   playerFitness?: number;

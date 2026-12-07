@@ -39,6 +39,7 @@ export const LEGENDS: Record<string, { name: string; inspired: string }> = {
   pizza: { name: 'Pizza in the Tunnel', inspired: 'Post-derby tunnel food fight, 2004' },
   'cold-wet-night': { name: 'The Cold Wet Night', inspired: '“Can he do it on a cold, rainy night?”' },
   calciopolice: { name: 'Calciopolice', inspired: 'League-wide match-fixing scandal, 2006' },
+  national: { name: 'Two Jobs, One Trophy', inspired: 'Club managers who also led national teams' },
   detective: { name: 'The Detective Partner', inspired: 'A footballer’s partner unmasks a leaker, 2019' },
 };
 

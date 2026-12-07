@@ -39,6 +39,7 @@ export function migrate(state: GameState): GameState {
   s.poker ??= null;
   s.achievements ??= {};
   s.haggle ??= null;
+  s.intlBreaks ??= [];
   return s;
 }
 
@@ -353,6 +354,7 @@ export function resolveInPlace(s: GameState, rng: Rng, decisionId: string, optio
   if (opt.action === 'sponsor-booze') message = applySponsor(s, 1);
   if (opt.action === 'sponsor-bet') message = applySponsor(s, 2);
   if (opt.action === 'detective') message = detectiveMoment(s);
+  if (opt.action === 'national-yes') { s.flags.nationalJob = 1; message = 'You are now the Hover-England manager as well. Sleep is for other people.'; }
   if (opt.action === 'loan-shark') takeLoan(s, true);
   if (opt.action === 'loan-bank') takeLoan(s, false);
   if (opt.action === 'post' && opt.post) chirp(s, { author: s.gaffer.name, handle: '@TheGaffer', text: opt.post, kind: 'you', likes: Math.round(1000 + s.meters.fanMood * 400) });

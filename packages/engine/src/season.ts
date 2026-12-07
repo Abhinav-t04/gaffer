@@ -6,6 +6,7 @@ import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
 import { checkAchievements } from './achievements';
 import { pieWeek } from './clubhouse';
+import { BREAK_AFTER, internationalBreak, nationalJobOffer, summerTournament } from './intl';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
 import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
@@ -96,7 +97,7 @@ export function newGame(opts: NewGameOptions): GameState {
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
-    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {}, haggle: null,
+    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {}, haggle: null, intlBreaks: [],
   };
   startCup(state, rng);
   state.rngState = rng.state;
@@ -420,8 +421,11 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     recordSeason(s);
     const won = myTier === 1 && finalPos === 1 ? 'Title' : s.flags.cupWon === s.season ? 'Cup' : myTier === 2 && finalPos <= 3 ? 'Promotion' : '';
     if (won) notes.push(...titleParty(s, rng, won));
+    notes.push(...summerTournament(s, rng));
   }
+  if (!s.sacked && s.week <= SEASON_WEEKS && BREAK_AFTER.includes(s.week - 1)) notes.push(...internationalBreak(s, rng, s.week - 1));
   if (!s.sacked && s.week <= SEASON_WEEKS) {
+    if (s.week === 2) { const offer = nationalJobOffer(s); if (offer) s.pending.push(offer); }
     notes.push(...squadWeek(s, rng));
     generateWeekEvents(s, rng);
     extrasWeek(s);
