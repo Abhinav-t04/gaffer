@@ -51,7 +51,7 @@ export function Casino({ game, setGame }: { game: GameState; setGame: (g: GameSt
       <header style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 16, borderBottom: '2px solid var(--yellow)', paddingBottom: 12 }}>
         <h1 style={{ color: 'var(--yellow)' }}>Lucky Boot Casino</h1>
         <div className="mono" style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }}>
-          <span><span className="label" style={{ color: purple.muted }}>Club budget </span>£{club.budget}M</span>
+          <span><span className="label" style={{ color: purple.muted }}>Club budget </span>£{club.budget.toFixed(1)}M</span>
           <span><span className="label" style={{ color: purple.muted }}>Season </span><span style={{ color: d.casinoNet >= 0 ? 'var(--green)' : 'var(--red)' }}>{d.casinoNet >= 0 ? '+' : '−'}£{Math.abs(d.casinoNet).toFixed(1)}M</span></span>
           <span><span className="label" style={{ color: purple.muted }}>Board trust </span>{Math.round(game.meters.boardTrust)}%</span>
           <span><span className="label" style={{ color: purple.muted }}>Watchdog flags </span><span className="bad">{d.watchdogFlags}</span></span>

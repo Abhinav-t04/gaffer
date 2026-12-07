@@ -33,7 +33,7 @@ export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameSta
       {msg && <div className="banner" role="status">{msg}</div>}
       <div className="card">
         <h2>Squad</h2>
-        <div className="scroll">
+        <div className="scroll" tabIndex={0}>
           <table>
             <thead><tr><th>Player</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Fitness</th><th className="n">Morale</th><th>Trait</th><th className="n">Deal</th><th className="n">Wage</th><th>Status</th><th></th></tr></thead>
             <tbody>
@@ -72,7 +72,7 @@ export function Squad({ game, setGame }: { game: GameState; setGame: (g: GameSta
         <div className="card" style={{ borderTop: '3px solid var(--green)' }}>
           <h2>Academy intake · season {game.season}</h2>
           <span className="muted" style={{ fontSize: 14 }}>Sign the ones you believe in. The rest are released at the end of the season. Potential is the staff’s guess: a better scout and Youth development narrow it.</span>
-          <div className="scroll"><table>
+          <div className="scroll" tabIndex={0}><table>
             <thead><tr><th>Prospect</th><th>Pos</th><th className="n">Age</th><th className="n">OVR</th><th className="n">Potential</th><th>Trait</th><th></th></tr></thead>
             <tbody>{game.academy.map(pr => (
               <tr key={pr.player.id}>
@@ -183,7 +183,7 @@ export function LeagueTable({ game }: { game: GameState }) {
         </div>
       </div>
       <span className="muted" style={{ fontSize: 13 }}>{tier === 1 ? 'Bottom three go down to the Second Division.' : 'Top three go up to the Hyperleague.'}</span>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table>
           <thead><tr><th>#</th><th>Club</th><th className="n">P</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GF</th><th className="n">GA</th><th className="n">GD</th><th className="n">Pts</th></tr></thead>
           <tbody>

@@ -18,7 +18,7 @@ export function FacilitiesScreen({ game, setGame }: { game: GameState; setGame: 
       </div>
       <div className="card">
         <h2>Facilities</h2>
-        <span className="muted" style={{ fontSize: 14 }}>One project at a time. Pay up front; it opens after the build time. Upkeep: <span className="mono">£{Math.round(upkeep(game) * 1000)}K a week</span> · Budget <span className="mono">£{budget}M</span></span>
+        <span className="muted" style={{ fontSize: 14 }}>One project at a time. Pay up front; it opens after the build time. Upkeep: <span className="mono">£{Math.round(upkeep(game) * 1000)}K a week</span> · Budget <span className="mono">£{budget.toFixed(1)}M</span></span>
         {b && <div className="banner" role="status">Building: {FACILITIES.find(f => f.id === b.facility)!.name} to level {facilityLevel(game, b.facility) + 1}, {b.weeksLeft} week{b.weeksLeft === 1 ? '' : 's'} left.</div>}
         {msg && <span role="status" style={{ fontSize: 14 }}>{msg}</span>}
       </div>

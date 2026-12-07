@@ -80,7 +80,7 @@ export function Transfers({ game, setGame }: { game: GameState; setGame: (g: Gam
         <button className="pill" disabled={game.flags.marsSeason === game.season} onClick={() => { const r = marsTrip(game); if (r.state !== game) setGame(r.state); setLoanMsg(r.message); setLoans(true); }}>
           {game.flags.marsReturn ? 'Scout is on Mars…' : game.flags.marsSeason === game.season ? 'Mars trip done this season' : `Mars scouting trip (£${MARS_COST}M, ${MARS_WEEKS} wk)`}
         </button>
-        <span className="mono">Budget £{budget}M · Squad {squadSize}/28 · {open ? <span className="ok">Window OPEN</span> : <span className="warn">Window shut: free agents only</span>}</span>
+        <span className="mono">Budget £{budget.toFixed(1)}M · Squad {squadSize}/28 · {open ? <span className="ok">Window OPEN</span> : <span className="warn">Window shut: free agents only</span>}</span>
       </div>
       <div className="nav">
         {Object.keys(GROUPS).map(g => <button key={g} aria-current={g === group ? 'page' : undefined} onClick={() => setGroup(g)}>{g}</button>)}
@@ -132,7 +132,7 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
     <div className="row">
       <section className="grow">
         <div className="grid g4">
-          <div className="card meter"><span className="label">Budget</span><span className="v" style={{ color: club.budget < 0 ? 'var(--red)' : undefined }}>£{club.budget}M</span></div>
+          <div className="card meter"><span className="label">Budget</span><span className="v" style={{ color: club.budget < 0 ? 'var(--red)' : undefined }}>£{club.budget.toFixed(1)}M</span></div>
           <div className="card meter"><span className="label">Wages a week</span><span className="v">£{weeklyWages(game, game.userClubId)}M</span></div>
           <div className="card meter"><span className="label">Season revenue</span><span className="v">£{game.finance.seasonRevenue}M</span></div>
           <div className="card meter">
@@ -145,7 +145,7 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
         <div className="card">
           <h2>Contracts</h2>
           {msg && <span className="warn" style={{ fontSize: 14 }}>{msg}</span>}
-          <div className="scroll">
+          <div className="scroll" tabIndex={0}>
             <table>
               <thead><tr><th>Player</th><th className="n">OVR</th><th className="n">Age</th><th className="n">Years left</th><th className="n">Wage</th><th className="n">Wants</th><th className="n">Value</th><th /></tr></thead>
               <tbody>

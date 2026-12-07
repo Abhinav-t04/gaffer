@@ -54,7 +54,7 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
         </div>
         <div className="card">
           <h2>Season by season</h2>
-          <table>
+          <div className="scroll" tabIndex={0}><table>
             <thead><tr><th>Season</th><th>Club</th><th>League</th><th className="n">Finish</th><th>Cup</th><th className="n">Pts</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GD</th></tr></thead>
             <tbody>
               {s.seasons.map(r => (
@@ -68,7 +68,7 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
               ))}
               {!s.seasons.length && <tr><td colSpan={10} className="muted">No matches yet.</td></tr>}
             </tbody>
-          </table>
+          </table></div>
           <span className="muted" style={{ fontSize: 13 }}>Score: each finished season earns (21 − finish) × 10 plus its points, +300 for a title, +100 for the top four; partial seasons count their points; every Legends moment adds 25. Then × the difficulty multiplier.</span>
         </div>
       </section>

@@ -158,6 +158,12 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
         )}
       </section>
 
+      {!seasonOver && fx && opp && (
+        <div className="mobile-play">
+          <span className="mono" style={{ fontSize: 13 }}>Wk {game.week} · {fx.home === game.userClubId ? 'H' : 'A'} v {opp.short}{mustAnswer ? ' · answer decisions first' : ''}</span>
+          <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play →</button>
+        </div>
+      )}
       <aside className="side">
         {!seasonOver && fx && opp && (
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
@@ -276,7 +282,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
     <div className="row">
       <section className="grow">
         {leg !== 'league' && <span className="label" style={{ color: 'var(--yellow)' }}>Midweek · {leg === 'cup' ? CUP_NAME : GALAXY_NAME}</span>}
-        <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="card scoreboard" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ flex: '1 1 200px' }}>{name(m.home)}</h2>
           <div style={{ textAlign: 'center' }}>
             <div className="score" aria-live="polite">{hg} – {ag}</div>
@@ -318,6 +324,12 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
         )}
         {done && (!cupNext) && report.notes.filter(n => /Sacked|survived|PROMOTED|Relegated/.test(n)).map((n, i) => <div key={i} className="banner">{n}</div>)}
       </aside>
+      <div className="mobile-play">
+        <span className="mono" style={{ fontSize: 15 }}>{hg}–{ag} · {done ? 'FT' : `${minute}'`}</span>
+        {!done && <button className="pill" onClick={() => setMinute(90)}>Skip to FT</button>}
+        {done && cupNext && <button className="btn" onClick={() => { setLeg(nextLeg!); setMinute(delay === 0 ? 90 : 0); window.scrollTo({ top: 0 }); }}>{nextLeg === 'galaxy' ? 'Galaxy →' : 'Cup tie →'}</button>}
+        {done && !cupNext && <button className="btn" onClick={onDone}>Continue →</button>}
+      </div>
     </div>
   );
 }

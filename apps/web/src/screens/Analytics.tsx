@@ -42,7 +42,7 @@ function ShotMap({ m, name }: { m: MatchResult; name: (id: string) => string }) 
             const col = C[s.side];
             const goal = s.outcome === 'goal';
             return (
-              <g key={i} onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} style={{ cursor: 'default' }}>
+              <g key={i} onMouseEnter={() => setHover(s)} onMouseLeave={() => setHover(null)} onClick={() => setHover(s)} style={{ cursor: 'pointer' }}>
                 <circle cx={X} cy={Y} r={r + 2} fill="transparent" />
                 {s.side === 'home'
                   ? <circle cx={X} cy={Y} r={r} fill={goal ? col : 'none'} stroke={col} strokeWidth={0.6} />
@@ -53,7 +53,7 @@ function ShotMap({ m, name }: { m: MatchResult; name: (id: string) => string }) 
         </Pitch>
       </svg>
       <div className="mono" style={{ fontSize: 13, minHeight: 20 }} aria-live="polite">
-        {hover ? `${hover.minute}' ${name(hover.playerId)} · ${hover.kind === 'pen' ? 'penalty' : hover.kind === 'fk' ? 'free kick' : hover.kind === 'corner' ? 'from a corner' : 'open play'} · xG ${hover.xg} · ${hover.outcome} · ${hover.d}m out` : 'Hover a shot. Size is xG; filled shots are goals.'}
+        {hover ? `${hover.minute}' ${name(hover.playerId)} · ${hover.kind === 'pen' ? 'penalty' : hover.kind === 'fk' ? 'free kick' : hover.kind === 'corner' ? 'from a corner' : 'open play'} · xG ${hover.xg} · ${hover.outcome} · ${hover.d}m out` : 'Tap or hover a shot. Size is xG; filled shots are goals.'}
       </div>
     </div>
   );
@@ -72,8 +72,8 @@ function XgChart({ m, homeName, awayName }: { m: MatchResult; homeName: string; 
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Cumulative xG: ${homeName} ${last.home}, ${awayName} ${last.away}`} style={{ width: '100%' }}
-        onMouseMove={e => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; setHm(Math.max(0, Math.min(90, Math.round(((px - L) / (W - L - R)) * 90)))); }}
-        onMouseLeave={() => setHm(null)}>
+        onPointerMove={e => { const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W; setHm(Math.max(0, Math.min(90, Math.round(((px - L) / (W - L - R)) * 90)))); }}
+        onPointerLeave={() => setHm(null)}>
         {[0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5].filter(v => v <= max).map(v => (
           <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={C.grid} strokeWidth={1} /><text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={11} fill="var(--muted)">{v}</text></g>
         ))}

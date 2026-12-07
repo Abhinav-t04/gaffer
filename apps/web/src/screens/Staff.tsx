@@ -12,7 +12,7 @@ export function StaffScreen({ game, setGame }: { game: GameState; setGame: (g: G
         <h2>Backroom staff</h2>
         <span className="muted" style={{ fontSize: 14 }}>
           Better staff cost a signing fee and a bigger weekly wage. Replacing someone pays them 8 weeks’ wages. Candidates change each season.
-          Staff wages: <span className="mono">£{Math.round(staffWeeklyWages(game) * 1000)}K a week</span> · Budget <span className="mono">£{budget}M</span>
+          Staff wages: <span className="mono">£{Math.round(staffWeeklyWages(game) * 1000)}K a week</span> · Budget <span className="mono">£{budget.toFixed(1)}M</span>
         </span>
         {msg && <div className="banner" role="status">{msg}</div>}
       </div>

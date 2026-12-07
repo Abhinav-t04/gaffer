@@ -66,17 +66,19 @@ export function App() {
       <header className="topbar">
         <div>
           <div className="brand">Gaffer</div>
-          <span className="label">{club.name} · {game.gaffer.name} · {game.difficulty} · Season {game.season} · seed {game.seed}</span>
+          <span className="label">{club.name} · {game.gaffer.name} · {game.difficulty} · Season {game.season}<span className="hide-mobile"> · seed {game.seed}</span></span>
         </div>
-        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }} className="mono">
-          <span><span className="label">Budget </span>£{club.budget}M</span>
-          <span><span className="label">Gaffer Points </span>{game.gafferPoints}</span>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap' }} className="mono topstats">
+          <span><span className="label">Budget </span>£{club.budget.toFixed(1)}M</span>
+          <span><span className="label"><span className="hide-mobile">Gaffer </span>Points </span>{game.gafferPoints}</span>
           <span><span className="label">Fans </span>{Math.round(game.meters.fanMood)}</span>
         </div>
       </header>
       {screen !== 'matchday' && (
-        <nav className="nav" aria-label="Sections">
-          {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.label}</button>)}
+        <nav className="nav main-nav" aria-label="Sections">
+          {TABS.map(t => <button key={t.id} aria-current={screen === t.id ? 'page' : undefined}
+            ref={el => { if (el && screen === t.id) el.scrollIntoView?.({ block: 'nearest', inline: 'center' }); }}
+            onClick={() => go(t.id)}>{t.label}</button>)}
         </nav>
       )}
       {(screen === 'career' || (screen === 'hub' && over)) && <Legacy game={game} onNewCareer={newCareer} />}

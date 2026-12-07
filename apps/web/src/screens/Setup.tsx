@@ -76,8 +76,8 @@ export function Creator({ draft, setDraft, onNext }: { draft: Draft; setDraft: (
         <section className="grow">
           <div className="card">
             <h2>Manager stats</h2>
-            <div className="scroll">
-              <table>
+            <div className="scroll" tabIndex={0}>
+              <table className="stat-table">
                 <thead><tr><th>Stat</th><th>Level</th><th className="n">Next +5</th><th /><th>What it does</th></tr></thead>
                 <tbody>
                   {STAT_INFO.map((s, i) => {
@@ -86,8 +86,8 @@ export function Creator({ draft, setDraft, onNext }: { draft: Draft; setDraft: (
                     const cost = costToReach(up) - costToReach(v);
                     return (
                       <tr key={s.key}>
-                        <td style={{ fontWeight: 700 }}>{s.name}</td>
-                        <td style={{ minWidth: 160 }}>
+                        <td style={{ fontWeight: 700 }}>{s.name}<div className="show-mobile muted" style={{ fontSize: 12, fontWeight: 400 }}>{s.effect}</div></td>
+                        <td className="lvl">
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                             <div className="bar" style={{ flex: 1, height: 10 }}><span style={{ width: `${v}%`, background: v >= 90 ? 'var(--yellow)' : v >= 70 ? 'var(--green)' : 'var(--soft)' }} /></div>
                             <span className="mono">{v}</span>
