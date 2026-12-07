@@ -441,7 +441,7 @@ export interface DecisionOption {
   action?: 'accept-offer' | 'reject-offer' | 'promise-high' | 'promise-low'
     | 'loan-shark' | 'loan-bank' | 'drop-player' | 'squad-fitness' | 'post'
     | 'cooperate' | 'stonewall' | 'destroy' | 'blame' | 'report-fix' | 'ignore-fix'
-    | 'sponsor-booze' | 'sponsor-bet' | 'detective' | 'national-yes';
+    | 'sponsor-booze' | 'sponsor-bet' | 'detective' | 'national-yes' | 'esports-on' | 'esports-ban';
   /** Morale / fitness change for the decision's subject player. */
   playerMorale?: number;
   playerFitness?: number;

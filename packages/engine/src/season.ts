@@ -8,6 +8,7 @@ import { checkAchievements } from './achievements';
 import { pieWeek } from './clubhouse';
 import { galaxyClubName, galaxySquad, galaxyTactic, isGalaxyClub, playGalaxyWeek, startGalaxy } from './galaxy';
 import { defaultFacilities, facilitiesWeek, facilityLevel, ownerPatience } from './facilities';
+import { esportsDecision, esportsWeek, kidAtIntake, marsWeek } from './oddities';
 import { BREAK_AFTER, internationalBreak, nationalJobOffer, summerTournament } from './intl';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
@@ -450,6 +451,9 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   if (!s.sacked && s.week <= SEASON_WEEKS) {
     if (s.week === 2) { const offer = nationalJobOffer(s); if (offer) s.pending.push(offer); }
     notes.push(...squadWeek(s, rng));
+    const kid = kidAtIntake(s, rng); if (kid) notes.push(kid);
+    const es = esportsDecision(s); if (es) s.pending.push(es);
+    notes.push(...esportsWeek(s, rng), ...marsWeek(s, rng));
     generateWeekEvents(s, rng);
     extrasWeek(s);
     generateStoryEvents(s, rng, cfg.badEventShare);
@@ -548,7 +552,7 @@ export function startNextSeason(state: GameState): GameState {
 
 /** AI clubs sign free agents back to 22; your club gets academy kids if below the minimum. */
 function refillSquads(s: GameState, rng: Rng): void {
-  let n = s.players.length;
+  let n = s.players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0);
   for (const club of s.clubs) {
     const squad = () => s.players.filter(p => p.clubId === club.id);
     if (club.id !== s.userClubId) {

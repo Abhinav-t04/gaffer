@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { HagglePanel, PieCard } from './Haggle';
 import {
-  FREE_AGENT, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, haggleStart,
+  FREE_AGENT, MARS_COST, MARS_WEEKS, marsTrip, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, haggleStart,
   spendingCapUse, wageDemand, weeklyWages, type GameState, type MarketEntry, type Position,
 } from '@gaffer/engine';
 
@@ -77,6 +77,9 @@ export function Transfers({ game, setGame }: { game: GameState; setGame: (g: Gam
         </div>
         <input type="search" aria-label="Search players" placeholder="Search players, positions, traits…" value={query} onChange={e => setQuery(e.target.value)}
           style={{ flex: '1 1 260px', minHeight: 44, background: 'var(--chalk)', color: 'var(--ink)', border: 0, padding: '0 12px', fontSize: 15 }} />
+        <button className="pill" disabled={game.flags.marsSeason === game.season} onClick={() => { const r = marsTrip(game); if (r.state !== game) setGame(r.state); setLoanMsg(r.message); setLoans(true); }}>
+          {game.flags.marsReturn ? 'Scout is on Mars…' : game.flags.marsSeason === game.season ? 'Mars trip done this season' : `Mars scouting trip (£${MARS_COST}M, ${MARS_WEEKS} wk)`}
+        </button>
         <span className="mono">Budget £{budget}M · Squad {squadSize}/28 · {open ? <span className="ok">Window OPEN</span> : <span className="warn">Window shut: free agents only</span>}</span>
       </div>
       <div className="nav">

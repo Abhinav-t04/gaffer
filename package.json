@@ -1,7 +1,7 @@
 {
   "name": "gaffer",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A comic text football manager game set in 2089.",
   "workspaces": [
     "packages/*",

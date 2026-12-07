@@ -5,6 +5,7 @@
 import { hash01 } from './hash';
 import { overall, pickEleven } from './positions';
 import { makePlayer } from './generate';
+import { onSignKid } from './oddities';
 import { Rng } from './rng';
 import type { GameState, Player, Position, Prospect, SetPieces, StaffMember, StaffRole } from './types';
 
@@ -161,7 +162,8 @@ export function signProspect(state: GameState, playerId: string): { state: GameS
   const pr = s.academy.splice(i, 1)[0]!;
   s.players.push(pr.player);
   s.log.push(`Academy graduate ${pr.player.name} (${pr.player.pos}, 16-17) signs his first contract.`);
-  return { state: s, message: `${pr.player.name} joins the first team.` };
+  const kid = onSignKid(s, pr.player.id);
+  return { state: s, message: kid ?? `${pr.player.name} joins the first team.` };
 }
 
 /** Pair a veteran (31+ or the Veteran trait) with a player 21 or under. One mentee per veteran. */

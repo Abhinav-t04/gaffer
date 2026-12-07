@@ -23,6 +23,7 @@ export { hash01 } from './hash';
 import { ensureLeagues, tierClubs, userTier } from './leagues';
 import { ensureSquad, staffLevel, staffWeeklyWages } from './squad';
 import { defaultFacilities, stadiumGate } from './facilities';
+import { applyEsports } from './oddities';
 import { applySponsor, detectiveMoment, sponsorBonus, standClosed } from './extras';
 import { hash01 } from './hash';
 
@@ -358,6 +359,7 @@ export function resolveInPlace(s: GameState, rng: Rng, decisionId: string, optio
   if (opt.action === 'sponsor-booze') message = applySponsor(s, 1);
   if (opt.action === 'sponsor-bet') message = applySponsor(s, 2);
   if (opt.action === 'detective') message = detectiveMoment(s);
+  if (opt.action === 'esports-on' || opt.action === 'esports-ban') message = applyEsports(s, opt.action === 'esports-on');
   if (opt.action === 'national-yes') { s.flags.nationalJob = 1; message = 'You are now the Hover-England manager as well. Sleep is for other people.'; }
   if (opt.action === 'loan-shark') takeLoan(s, true);
   if (opt.action === 'loan-bank') takeLoan(s, false);
