@@ -5,6 +5,7 @@ import {
   type FormationName, type GameState, type Line, type Mentality, type Style, type Tactic, type Tempo,
 } from '@gaffer/engine';
 import type { MatchSpeed, Settings, TextSize, Theme } from '../store';
+import { DatabaseEditor } from './Database';
 
 const fitColour = (f: number) => (f >= 0.94 ? 'var(--green)' : f >= 0.84 ? 'var(--yellow)' : 'var(--red)');
 
@@ -290,6 +291,7 @@ export function SettingsScreen({ settings, setSettings, onNewCareer, ironman, ga
             ))}
           </div>
         </div>
+        <DatabaseEditor game={game} setGame={onImport} />
       </section>
       <aside className="side">
         <div className="card">

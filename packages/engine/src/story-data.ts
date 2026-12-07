@@ -82,6 +82,18 @@ const n = (x: EventSubject) => x.player?.name ?? 'Someone';
 
 export const EVENTS: EventDef[] = [
   {
+    id: 'mascot-brawl', category: 'chaos', tone: 'mixed', weight: 3, title: 'Mascot brawl',
+    when: c => (c.derby ? {} : null),
+    body: (c) => c.adult
+      ? `Before the derby, your mascot Hover the Hedgehog and ${c.opp?.name ?? 'their'}'s giant robot badger had a proper scrap on the halfway line. The badger lost an eye. It was a button.`
+      : `Before the derby, your mascot Hover the Hedgehog and ${c.opp?.name ?? 'their'}'s giant badger had a pillow-fight that got out of hand. The badger lost his hat.`,
+    options: () => [
+      { label: 'Back your hedgehog', hint: 'Fan mood +6, fine £0.1M, grudge +5', effects: { fanMood: 6, budget: -0.1 }, grudge: 5 },
+      { label: 'Apologise to the badger', hint: 'Board trust +2, Fan mood −3', effects: { boardTrust: 2, fanMood: -3 } },
+      { label: 'Sell the footage', hint: 'Budget +0.3, Spirit −2', effects: { budget: 0.3, spirit: -2 } },
+    ], defaultIndex: 0,
+  },
+  {
     id: 'reality-show', category: 'media', tone: 'mixed', weight: 2, title: 'Partners on reality TV',
     when: c => (c.squad.length ? { player: c.pick(c.squad) } : null),
     body: (c, x) => c.adult

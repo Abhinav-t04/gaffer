@@ -267,6 +267,8 @@ export interface GameState {
   mentors: Record<string, string>;
   /** Poker night in progress (v1.1), or null. */
   poker: PokerNight | null;
+  /** Contract talks in progress (v1.1), or null. */
+  haggle: Haggle | null;
   /** Achievements earned this career: id -> when. */
   achievements: Record<string, { season: number; week: number }>;
 }
@@ -289,6 +291,21 @@ export interface PokerNight {
   /** Shown after a showdown. */
   reveal: boolean;
 }
+
+export interface Haggle {
+  playerId: string;
+  /** What he is asking for now, £K a week. */
+  ask: number;
+  /** Hidden: the least he will take for his preferred length. */
+  floor: number;
+  /** Rounds left before he walks. */
+  patience: number;
+  prefYears: number;
+  round: number;
+  agent: AgentType;
+  message: string;
+}
+
 
 export type StaffRole = 'assistant' | 'coach' | 'physio' | 'scout' | 'analyst' | 'setpiece';
 

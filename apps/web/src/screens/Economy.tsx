@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { HagglePanel, PieCard } from './Haggle';
 import {
-  FREE_AGENT, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, renewContract,
+  FREE_AGENT, agentFeeRate, clubById, isWindowOpen, loanFee, loanIn, loanTargets, makeBid, marketPlayers, overall, playerValue, releasePlayer, haggleStart,
   spendingCapUse, wageDemand, weeklyWages, type GameState, type MarketEntry, type Position,
 } from '@gaffer/engine';
 
@@ -137,6 +138,7 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
             <div className="bar"><span style={{ width: `${Math.min(100, cap)}%`, background: cap > 100 ? 'var(--red)' : cap > 95 ? 'var(--orange)' : 'var(--green)' }} /></div>
           </div>
         </div>
+        <HagglePanel key={game.haggle?.playerId ?? 'none'} game={game} setGame={setGame} onResult={setMsg} />
         <div className="card">
           <h2>Contracts</h2>
           {msg && <span className="warn" style={{ fontSize: 14 }}>{msg}</span>}
@@ -152,7 +154,7 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
                       <td className="n" style={{ color: p.contractYears <= 1 ? 'var(--orange)' : undefined }}>{p.contractYears}</td>
                       <td className="n">£{p.wage}K</td><td className="n">£{want}K</td><td className="n">£{playerValue(p)}M</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <button className="pill" onClick={() => { const r = renewContract(game, p.id, 3, want); setMsg(r.message); if (r.ok) setGame(r.state); }}>Renew 3 yr</button>{' '}
+                        <button className="pill" onClick={() => { try { setGame(haggleStart(game, p.id)); setMsg(''); } catch (e) { setMsg((e as Error).message); } }}>Negotiate</button>{' '}
                         <button className="pill" onClick={() => { try { setGame(releasePlayer(game, p.id)); setMsg(`Released ${p.name}.`); } catch (e) { setMsg((e as Error).message); } }}>Release</button>
                       </td>
                     </tr>
@@ -165,6 +167,7 @@ export function Finances({ game, setGame }: { game: GameState; setGame: (g: Game
         </div>
       </section>
       <aside className="side">
+        <PieCard game={game} setGame={setGame} />
         <div className="card">
           <h2>Last 8 weeks</h2>
           <table>

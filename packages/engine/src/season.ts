@@ -5,6 +5,7 @@ import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
 import { checkAchievements } from './achievements';
+import { pieWeek } from './clubhouse';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
 import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
@@ -95,7 +96,7 @@ export function newGame(opts: NewGameOptions): GameState {
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
-    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {},
+    staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {}, haggle: null,
   };
   startCup(state, rng);
   state.rngState = rng.state;
@@ -335,6 +336,8 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   }
 
   applyFinances(s);
+  const pieNote = pieWeek(s, s.fixtures.some(f => !f.comp && f.week === s.week && f.home === s.userClubId));
+  if (pieNote) notes.push(pieNote);
 
   // The user's result moves the meters, board and Gaffer Points.
   if (userMatch) {

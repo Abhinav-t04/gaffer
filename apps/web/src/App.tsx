@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, setCupTeam, startNextSeason, type Focus, type GameState, type Tactic } from '@gaffer/engine';
+import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, setCupTeam, startNextSeason, applyDatabase, type Database, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
 import { StaffScreen } from './screens/Staff';
 import { Chirpr, Moments } from './screens/Story';
@@ -8,7 +8,7 @@ import { Legacy } from './screens/Legacy';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
 import { CupScreen, LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
-import { TEXT_SCALE, load, save, type Screen, type Session, type Settings } from './store';
+import { TEXT_SCALE, load, loadDb, save, type Screen, type Session, type Settings } from './store';
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
@@ -17,6 +17,13 @@ const TABS: { id: Screen; label: string }[] = [
   { id: 'backroom', label: 'Backroom' }, { id: 'career', label: 'Career' },
   { id: 'settings', label: 'Settings' },
 ];
+
+/** Apply the player's saved database edit (clubs and managers) to a new career. */
+function withDb(g: GameState): GameState {
+  const raw = loadDb();
+  if (!raw) return g;
+  try { return applyDatabase(g, JSON.parse(raw) as Database).state; } catch { return g; }
+}
 
 export function App() {
   const [session, setSession] = useState<Session>(() => {
@@ -40,7 +47,7 @@ export function App() {
 
   if (!game || screen === 'creator' || screen === 'difficulty') {
     return screen === 'difficulty'
-      ? <DifficultyPick draft={draft} onBack={() => go('creator')} onStart={g => setGame({ ...g, adultContent: !settings.familyFriendly })} />
+      ? <DifficultyPick draft={draft} onBack={() => go('creator')} onStart={g => setGame(withDb({ ...g, adultContent: !settings.familyFriendly }))} />
       : <Creator draft={draft} setDraft={setDraft} onNext={() => go('difficulty')} />;
   }
 
@@ -89,7 +96,7 @@ export function App() {
       {screen === 'casino' && <Casino game={game} setGame={g => setGame(g, 'casino')} />}
       {screen === 'backroom' && <Backroom game={game} setGame={g => setGame(g, 'backroom')} />}
       {screen === 'settings' && <SettingsScreen settings={settings} setSettings={setSettings} onNewCareer={newCareer} ironman={DIFFICULTY[game.difficulty].ironman}
-        game={game} onImport={g => setGame(migrate(g))} />}
+        game={game} onImport={g => setGame(migrate(g), 'settings')} />}
     </main>
   );
 }

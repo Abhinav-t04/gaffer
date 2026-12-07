@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, CUP_NAME, assistantAdvice, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, CUP_NAME, assistantAdvice, frontPage, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 import { MatchAnalytics } from './Analytics';
 
@@ -115,7 +115,7 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
               <div className="grid g3">
                 {actions.map(a => {
                   const on = picked.includes(a.id);
-                  const fx = Object.entries(a.effects).map(([k, v]) => (k === 'budget' ? `+£${v}M` : `${v! > 0 ? '+' : ''}${v} ${k}`)).join(' · ');
+                  const fx = Object.entries(a.effects).map(([k, v]) => (k === 'budget' ? `+£${v}M` : `${v! > 0 ? '+' : ''}${v} ${k === 'fanMood' ? 'fans' : k}`)).join(' · ');
                   return (
                     <button key={a.id} className="choice" aria-pressed={on} onClick={() => toggle(a.id)}
                       disabled={(!on && picked.length >= cfg.actionsPerWeek) || (a.homeOnly && !homeGame)}>
@@ -181,6 +181,13 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
             </tbody>
           </table>
         </div>
+        {(() => { const f = frontPage(game); return (
+          <div className="card" style={{ background: 'var(--chalk)', color: 'var(--ink)', borderColor: 'var(--chalk)' }}>
+            <span style={{ fontFamily: 'var(--display)', fontWeight: 800, fontSize: 22, letterSpacing: '0.04em', borderBottom: '3px solid #C8102E', color: '#C8102E' }}>{f.masthead}</span>
+            <span style={{ fontFamily: 'var(--display)', fontWeight: 800, fontSize: 34, lineHeight: 0.95, textTransform: 'uppercase' }}>{f.headline}</span>
+            <span style={{ fontSize: 14, lineHeight: 1.4 }}>{f.standfirst}</span>
+            {f.sidebar.map((x, i) => <span key={i} style={{ fontSize: 13, borderTop: '1px solid #08201633', paddingTop: 4 }}>▸ {x}</span>)}
+          </div>); })()}
         <div className="card">
           <h2>Inbox</h2>
           {game.log.slice(-5).reverse().map((l, i) => <div key={i} style={{ borderTop: '1px solid var(--line)', paddingTop: 8, fontSize: 14 }}>{l}</div>)}

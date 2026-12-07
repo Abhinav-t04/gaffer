@@ -38,6 +38,7 @@ export function migrate(state: GameState): GameState {
   ensureSquad(s);
   s.poker ??= null;
   s.achievements ??= {};
+  s.haggle ??= null;
   return s;
 }
 
@@ -191,7 +192,7 @@ export function weeklyIncome(state: GameState, club: Club, home: boolean): { gat
   const me = club.id === state.userClubId;
   const closed = me && standClosed(state) ? 0.5 : 1;
   return {
-    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200) * closed) : 0,
+    gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200) * closed * (me ? [0.94, 0.97, 1, 1.03, 1.05][(state.flags.pie ?? 3) - 1]! : 1)) : 0,
     // The Second Division's TV deal is a fraction of the Hyperleague's.
     tv: money((0.4 + club.rep * 0.01) * ((club.tier ?? 1) === 2 ? 0.45 : 1)),
     sponsor: money((0.1 + club.rep * 0.003) * ((club.tier ?? 1) === 2 ? 0.7 : 1) + (me ? sponsorBonus(state).perWeek : 0)),

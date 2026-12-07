@@ -13,13 +13,14 @@ All clubs, players and money are fictional parodies. There is no real-money gamb
 | Career | Create your gaffer with 1,000 Gaffer Points across 10 manager stats and a backstory; four difficulties from Sunday League to Sacked by Christmas (ironman) |
 | Weekly loop | Pick actions (karaoke night, double sessions, recovery pods, ultras...), choose a focus, answer the press, the board and random events, then play the match |
 | Match engine | Minute-by-minute text simulation: formations, position fit, the Press / Possession / Counter triangle, fitness drain, set pieces with named takers, cards, penalties, injuries, referees, weather, half-time team talks |
+| Match analytics | After every match: shot map, xG timeline, an estimated pass network and animated 2D goal replays |
 | Leagues and cup | Two tiers of 20 parody clubs with three up and three down; the Hyper Cuppa, a 32-club midweek knockout with replays, penalties and giant-killings |
 | Squad | Six backroom staff from one to five stars, youth academy intake day, veteran mentors, loans in and out |
-| Club economy | Transferzon market with scout rating ranges, counters and agents; contracts, wages, gate and TV money, shirt sponsors, a spending cap with points deductions |
-| Story | 21 random events, 16 Legends moments inspired by football history (retold with made-up names), rival managers with personalities and grudges, the Chirpr fan feed, trophy parades that go wrong |
+| Club economy | Transferzon market with scout rating ranges, counters and agents; contract haggling against agents with hidden limits; wages, gate and TV money, shirt sponsors, pie quality, a spending cap with points deductions |
+| Story | 22 random events (mascot brawls included), a weekly tabloid front page, 16 Legends moments inspired by football history (retold with made-up names), rival managers with personalities and grudges, the Chirpr fan feed, trophy parades that go wrong |
 | Dark side | Lucky Boot Casino (roulette, blackjack, slots, crash, robo-dog racing) with real, shown odds; poker night against your own players; the Backroom with bribes, Heat, Evidence, investigations and sanctions |
-| Legacy | Multi-season careers, a legacy score, 19 achievements, moment cards and a Hall of Fame kept on your device |
-| Comfort | Four colour themes (Pitch, Night, Retro, High contrast), three text sizes, match speed, save export and import |
+| Legacy | Multi-season careers, a legacy score, 19 achievements, moment cards, a Hall of Fame kept on your device, a daily challenge seed and a shareable season card |
+| Comfort | Four colour themes (Pitch, Night, Retro, High contrast), three text sizes, match speed, save export and import, and a JSON database editor whose edits stay in your browser |
 
 Adult humour is on by default. A Family-friendly switch in Settings swaps every adult feature for a clean version without changing the numbers.
 
@@ -54,7 +55,7 @@ docs              screenshots and the gameplay GIF
 
 - **Seeded and replayable.** Every random number comes from one seeded generator stored in the save, so the same seed and the same choices replay the same season.
 - **Pure engine.** Each step (`planWeek`, `playWeek`, `makeBid`, `doDeal`...) takes a game state and returns a new one; the web app only renders and saves it.
-- **Tested.** 95 engine tests cover the RNG, fixtures, both tiers and the cup, match statistics, set pieces, staff, loans, the academy, the economy, events, every casino game's odds, poker hand ranking, the Backroom's sanctions, achievements and the legacy score.
+- **Tested.** 104 engine tests cover the RNG, fixtures, both tiers and the cup, match statistics, set pieces, staff, loans, the academy, the economy, events, every casino game's odds, poker hand ranking, contract haggling, the database editor, match analytics, the Backroom's sanctions, achievements and the legacy score.
 - **Balanced by simulation.** `scripts/harness.ts` plays thousands of headless seasons per difficulty with two play styles and reports sacking rates, finishes and Gaffer Points.
 - **Saves.** Autosave in the browser; export, copy or import a save file (not on ironman).
 

@@ -93,3 +93,8 @@ export function addToHall(e: HallEntry): HallEntry[] {
   try { localStorage.setItem(HALL, JSON.stringify(top)); } catch { /* storage blocked */ }
   return top;
 }
+
+const DB = 'gaffer.db.v1';
+/** The player's own database edit. Stays in this browser: never part of a save export or the shipped game. */
+export function loadDb(): string { try { return localStorage.getItem(DB) ?? ''; } catch { return ''; } }
+export function saveDb(json: string): void { try { if (json) localStorage.setItem(DB, json); else localStorage.removeItem(DB); } catch { /* storage blocked */ } }
