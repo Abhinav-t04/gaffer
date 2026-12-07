@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ACTIONS, CUP_NAME, assistantAdvice, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
+import { MatchAnalytics } from './Analytics';
 
 const FOCUS: { id: Focus; note: string }[] = [
   { id: 'Attack', note: 'More chances for both sides.' },
@@ -257,6 +258,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
             ))}
           </div>
         </div>
+        {done && <MatchAnalytics key={leg} game={game} m={m} />}
       </section>
       <aside className="side">
         <div className="card">

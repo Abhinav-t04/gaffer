@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import {
   BACKSTORY_BUILDS, DIFFICULTY, costToReach, makeGaffer, newGame,
-  type Backstory, type Difficulty, type GafferStat, type GameState,
-} from '@gaffer/engine';
+  type Backstory, type Difficulty, type GafferStat, dailySeed, type GameState } from '@gaffer/engine';
 
 export const STAT_INFO: { key: GafferStat; name: string; effect: string }[] = [
   { key: 'tactics', name: 'Tactics', effect: '+0.1% match edge per point over 50' },
@@ -130,6 +129,13 @@ export function DifficultyPick({ draft, onBack, onStart }: { draft: Draft; onBac
     const gaffer = makeGaffer(draft.name.trim(), draft.backstory, stats);
     onStart(newGame({ seed: Number(seed) || 1, difficulty: mode, gaffer }));
   };
+  const today = new Date().toISOString().slice(0, 10);
+  const startDaily = () => {
+    const stats = Object.fromEntries(STAT_INFO.map((s, i) => [s.key, draft.stats[i] ?? 20]));
+    const g = newGame({ seed: dailySeed(today), difficulty: 'Hard Graft', gaffer: makeGaffer(draft.name.trim(), draft.backstory, stats) });
+    g.flags.daily = Number(today.replace(/-/g, ''));
+    onStart(g);
+  };
   const rows: [string, string][] = [
     ['Actions per week', String(cfg.actionsPerWeek)], ['Starting budget', `£${cfg.startBudget}M`],
     ['Straight losses before the sack', String(cfg.lossesToSack)], ['Injuries', `×${cfg.injuryMultiplier}`],
@@ -158,6 +164,11 @@ export function DifficultyPick({ draft, onBack, onStart }: { draft: Draft; onBac
         <div className="card grow">
           <h2>{mode}</h2>
           <table><tbody>{rows.map(([k, v]) => <tr key={k}><td>{k}</td><td className="n">{v}</td></tr>)}</tbody></table>
+        </div>
+        <div className="card side" style={{ borderTop: '3px solid var(--yellow)' }}>
+          <span className="label">Daily challenge · {today}</span>
+          <span style={{ fontSize: 14 }}>Everyone in the world gets the same season today, on Hard Graft. Finish it and share your season card.</span>
+          <button className="btn" onClick={startDaily}>Play today’s challenge →</button>
         </div>
         <label className="card side">
           <span className="label">Season seed</span>

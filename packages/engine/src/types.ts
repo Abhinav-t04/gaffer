@@ -157,7 +157,26 @@ export interface MatchResult {
   moments: { id: string; side: 'home' | 'away'; playerId?: string }[];
   referee?: string;
   weather?: Weather;
+  /** v1.1: every shot in the user's match, for the analytics page. */
+  shots?: Shot[];
+  /** v1.1: starting line-ups with pitch positions (x across 0-100, y 0 = attacking goal). */
+  lineups?: { home: LineupSpot[]; away: LineupSpot[] };
 }
+
+export interface Shot {
+  minute: number;
+  side: 'home' | 'away';
+  playerId: string;
+  xg: number;
+  outcome: 'goal' | 'miss' | 'post' | 'saved';
+  kind: 'open' | 'corner' | 'fk' | 'pen';
+  /** Across the pitch, 0-100. */
+  x: number;
+  /** Metres from goal. */
+  d: number;
+}
+
+export interface LineupSpot { id: string; name: string; pos: Position; x: number; y: number; tec: number }
 
 export type Weather = 'Clear' | 'Rain' | 'Wind' | 'Snow' | 'Fog';
 export type Personality = 'Mind-gamer' | 'Purist' | 'Bus-parker' | 'Hothead';

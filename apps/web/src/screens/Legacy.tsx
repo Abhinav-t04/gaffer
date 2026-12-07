@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ACHIEVEMENTS, careerSummary, clubById, roundName, tierName, type GameState } from '@gaffer/engine';
+import { SeasonCard } from './SeasonCard';
 import { addToHall, collect, loadHall, type HallEntry } from '../store';
 
 export function careerId(g: GameState): string {
@@ -35,6 +36,7 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
           </div>
           {ended && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={onNewCareer}>Start a new career</button>}
         </div>
+        <SeasonCard game={game} />
         <div className="card">
           <h2>Achievements · {Object.keys(game.achievements ?? {}).length} of {ACHIEVEMENTS.length}</h2>
           <span className="muted" style={{ fontSize: 13 }}>Each one pays 25 Gaffer Points. A grey bar means you earned it in another career on this device.</span>

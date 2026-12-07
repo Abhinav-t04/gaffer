@@ -1,7 +1,7 @@
 import { MATCH } from './config';
 import { FORMATIONS, GROUP, pickEleven, positionFit, slotRating, unitStrength, type Selection, type Units } from './positions';
 import type { Rng } from './rng';
-import type { MatchEvent, MatchResult, Mentality, Player, Style, Tactic, Tempo, Weather } from './types';
+import type { MatchEvent, MatchResult, Shot, Mentality, Player, Style, Tactic, Tempo, Weather } from './types';
 
 export interface Side {
   clubId: string;
@@ -158,6 +158,15 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
     return true;
   };
   const events: MatchEvent[] = [];
+  const shots: Shot[] = [];
+  // Shot location from xG and the shooter's slot, with no extra random draws (results stay identical).
+  const shotAt = (minute: number, side: 'home' | 'away', s: Selection, xg: number, outcome: Shot['outcome'], kind: Shot['kind']) => {
+    if (!commentary) return;
+    const j = (minute * 37 + s.player.attrs.tec * 11 + shots.length * 7) % 23 - 11;
+    const d = kind === 'pen' ? 11 : Math.max(kind === 'fk' ? 18 : 5, Math.min(32, Math.round(6 + (0.4 - xg) * 48 + (j % 5))));
+    const x = kind === 'pen' ? 50 : Math.max(8, Math.min(92, Math.round(50 + (s.slot.x - 50) * (kind === 'corner' ? 0.25 : 0.5) + j)));
+    shots.push({ minute, side, playerId: s.player.id, xg: Math.round(xg * 100) / 100, outcome, kind, x, d });
+  };
   const injuries: string[] = [];
   const reds: string[] = [];
 
@@ -173,6 +182,7 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
     return l;
   };
   const H = make(home), A = make(away);
+  const H0 = [...H.xi], A0 = [...A.xi];
   const say = (minute: number, kind: MatchEvent['kind'], side: 'home' | 'away' | 'none', text: string, playerId?: string, momentId?: string) => {
     if (commentary || ['goal', 'penalty-goal', 'own-goal', 'howler', 'red', 'injury', 'moment', 'talk', 'disallowed'].includes(kind)) {
       events.push({ minute, kind, side, text, ...(playerId ? { playerId } : {}), ...(momentId ? { momentId } : {}) });
@@ -261,11 +271,14 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
         const finishing = (0.9 + me.side.confidence / 500) * (0.85 + shooter.player.attrs.att / 333);
         const name = shooter.player.name;
         const wonder = userSide === sideName && shooter.player.attrs.tec >= 85 && allowed.has('halfway') && rng.chance(0.005);
+        const kind: Shot['kind'] = sp ?? 'open';
         if (wonder) {
+          shotAt(minute, sideName, shooter, xg, 'goal', kind);
           fire('halfway', sideName, shooter.player.id);
           me.goals++;
           say(minute, 'goal', sideName, `${name} spots the keeper off his line and scores FROM HIS OWN HALF. Halfway-line wonder!`, shooter.player.id, 'halfway');
         } else if (rng.chance(xg * finishing)) {
+          shotAt(minute, sideName, shooter, xg, 'goal', kind);
           if (allowed.has('ghost-goal') && rng.chance(0.01)) {
             fire('ghost-goal', sideName, shooter.player.id);
             say(minute, 'disallowed', sideName, `${name} scores, the ball is a yard over the line... and goal-line tech is on strike. NO GOAL. The Ghost Goal strikes again.`, shooter.player.id, 'ghost-goal');
@@ -276,11 +289,13 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
               : line(rng, 'goal', name);
             say(minute, 'goal', sideName, text, shooter.player.id);
           }
-        } else if (rng.chance(MATCH.woodworkShare * (shooter.player.trait === 'Unlucky' ? 2 : 1))) {
+        } else if (rng.chance(MATCH.woodworkShare * (shooter.player.trait === 'Unlucky' ? 2 : 1)) && (shotAt(minute, sideName, shooter, xg, 'post', kind), true)) {
           say(minute, 'woodwork', sideName, line(rng, 'woodwork', name), shooter.player.id);
         } else if (commentary && rng.chance(0.35)) {
-          say(minute, 'chance', sideName, line(rng, rng.chance(0.5) ? 'save' : 'miss', name), shooter.player.id);
-        }
+          const saved = rng.chance(0.5);
+          shotAt(minute, sideName, shooter, xg, saved ? 'saved' : 'miss', kind);
+          say(minute, 'chance', sideName, line(rng, saved ? 'save' : 'miss', name), shooter.player.id);
+        } else shotAt(minute, sideName, shooter, xg, (minute + shooter.player.attrs.tec) % 2 ? 'saved' : 'miss', kind);
       }
 
       // Penalties
@@ -290,7 +305,9 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
         me.xg += 0.76;
         const panenka = userSide === sideName && taker.player.trait === 'Big-game' && fire('panenka', sideName, taker.player.id);
         const conv = panenka ? 0.8 : MATCH.penaltyConversion + (taker.player.attrs.men - 70) / 400;
-        if (rng.chance(conv)) {
+        const scored = rng.chance(conv);
+        shotAt(minute, sideName, taker, 0.76, scored ? 'goal' : 'saved', 'pen');
+        if (scored) {
           me.goals++;
           say(minute, 'penalty-goal', sideName, panenka ? `THE PANENKA. ${taker.player.name} chips it down the middle. Ice cold.` : line(rng, 'penGoal', taker.player.name), taker.player.id, panenka ? 'panenka' : undefined);
         } else say(minute, 'penalty-miss', sideName, panenka ? `${taker.player.name} tries a Panenka and the keeper just... stands there and catches it. Oh dear.` : line(rng, 'penMiss', taker.player.name), taker.player.id, panenka ? 'panenka' : undefined);
@@ -385,6 +402,13 @@ export function simulateMatch(rng: Rng, home: Side, away: Side, opts: MatchOptio
     home: home.clubId, away: away.clubId, homeGoals: H.goals, awayGoals: A.goals,
     homeXg: Math.round(H.xg * 100) / 100, awayXg: Math.round(A.xg * 100) / 100,
     events, injuries, reds, moments,
+    ...(commentary ? {
+      shots,
+      lineups: {
+        home: H0.map(s => ({ id: s.player.id, name: s.player.name, pos: s.slot.pos, x: s.slot.x, y: s.slot.y, tec: s.player.attrs.tec })),
+        away: A0.map(s => ({ id: s.player.id, name: s.player.name, pos: s.slot.pos, x: s.slot.x, y: s.slot.y, tec: s.player.attrs.tec })),
+      },
+    } : {}),
     ...(opts.referee ? { referee: opts.referee } : {}),
     weather,
   };
