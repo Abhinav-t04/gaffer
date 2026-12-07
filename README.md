@@ -2,6 +2,8 @@
 
 A comic text football manager for the browser, set in 2089. After the Great Rebrand of 2071, every club was sold to a megacorp and renamed in court. You take over Manchester Untied, make a few calls a week, and try not to get sacked by Christmas.
 
+**[Play it in your browser](https://abhinav-t04.github.io/gaffer/)** (desktop or phone, saves stay in your browser)
+
 ![Gameplay](docs/gameplay.gif)
 
 All clubs, players and money are fictional parodies. There is no real-money gambling anywhere in the game.
