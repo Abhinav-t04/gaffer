@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  CUP_NAME, CUP_ROUNDS, CUP_WEEKS, tierName, userTier,
   FORMATIONS, clubById, overall, pickEleven, table,
   type FormationName, type GameState, type Line, type Mentality, type Style, type Tactic, type Tempo,
 } from '@gaffer/engine';
@@ -93,17 +94,26 @@ export function Tactics({ game, onChange }: { game: GameState; onChange: (t: Tac
 }
 
 export function LeagueTable({ game }: { game: GameState }) {
-  const t = table(game);
+  const mine = userTier(game);
+  const [tier, setTier] = useState<1 | 2>(mine);
+  const t = table(game, tier);
+  const zone = (i: number) => (tier === 1 && i >= 17 ? 'var(--red)' : tier === 2 && i < 3 ? 'var(--green)' : undefined);
   return (
     <div className="card">
-      <h2>Hyperleague · season {game.season}</h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <h2>{tierName(tier)} · season {game.season}</h2>
+        <div style={{ display: 'flex', gap: 6 }} role="group" aria-label="League">
+          {([1, 2] as const).map(x => <button key={x} className="pill" aria-pressed={tier === x} onClick={() => setTier(x)}>{tierName(x)}</button>)}
+        </div>
+      </div>
+      <span className="muted" style={{ fontSize: 13 }}>{tier === 1 ? 'Bottom three go down to the Second Division.' : 'Top three go up to the Hyperleague.'}</span>
       <div className="scroll">
         <table>
           <thead><tr><th>#</th><th>Club</th><th className="n">P</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GF</th><th className="n">GA</th><th className="n">GD</th><th className="n">Pts</th></tr></thead>
           <tbody>
             {t.map((r, i) => (
               <tr key={r.clubId} className={r.clubId === game.userClubId ? 'me' : ''}>
-                <td className="mono">{i + 1}</td><td>{clubById(game, r.clubId)?.name}</td>
+                <td className="mono" style={{ boxShadow: zone(i) ? `inset 3px 0 0 ${zone(i)}` : undefined }}>{i + 1}</td><td>{clubById(game, r.clubId)?.name}</td>
                 <td className="n">{r.played}</td><td className="n">{r.won}</td><td className="n">{r.drawn}</td><td className="n">{r.lost}</td>
                 <td className="n">{r.gf}</td><td className="n">{r.ga}</td><td className="n">{r.gf - r.ga}</td><td className="n" style={{ fontWeight: 700 }}>{r.points}</td>
               </tr>
@@ -111,6 +121,38 @@ export function LeagueTable({ game }: { game: GameState }) {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+export function CupScreen({ game }: { game: GameState }) {
+  const name = (id: string) => clubById(game, id)?.name ?? id;
+  const ties = game.fixtures.filter(f => f.comp === 'cup');
+  const me = game.userClubId;
+  const status = game.cup.winner ? `${name(game.cup.winner)} won it.` : game.cup.alive.includes(me) ? 'You are still in.' : game.cup.alive.length ? 'You are out.' : 'The cup starts next season.';
+  return (
+    <div className="card">
+      <h2>{CUP_NAME} · season {game.season}</h2>
+      <span className="muted" style={{ fontSize: 14 }}>32 clubs, played midweek after weeks {Object.values(CUP_WEEKS).join(', ')}. Replays in the first two rounds, then penalties. Smaller clubs get a giant-killing boost. {status}</span>
+      {CUP_ROUNDS.map((rn, i) => {
+        const r = ties.filter(f => f.round === i + 1);
+        if (!r.length) return null;
+        return (
+          <div key={rn}>
+            <h3 style={{ margin: '12px 0 4px' }}>{rn}{CUP_WEEKS[i + 1] ? <span className="muted mono" style={{ fontSize: 12 }}> · after week {CUP_WEEKS[i + 1]}</span> : null}</h3>
+            {r.map((f, j) => {
+              const mine = f.home === me || f.away === me;
+              return (
+                <div key={j} className={mine ? 'me' : ''} style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 8, fontSize: 14, borderTop: '1px solid var(--line)', padding: '5px 4px', fontWeight: mine ? 700 : 400 }}>
+                  <span style={{ opacity: f.winner && f.winner !== f.home ? 0.55 : 1 }}>{name(f.home)}</span>
+                  <span className="mono">{f.homeGoals === undefined ? (f.replay ? 'replay' : 'v') : `${f.homeGoals}–${f.awayGoals}${f.replay ? ' (replay)' : ''}`}{f.pens ? ` (p ${f.pens})` : ''}</span>
+                  <span style={{ textAlign: 'right', opacity: f.winner && f.winner !== f.away ? 0.55 : 1 }}>{name(f.away)}</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -49,11 +49,12 @@ describe('positions', () => {
 });
 
 describe('league', () => {
-  it('generates 20 parody clubs with 22 players each and unique names', () => {
+  it('generates two tiers of 20 parody clubs with 22 players each and unique names', () => {
     const { clubs, players } = generateLeague(new Rng(1), 40, 'mut');
-    expect(clubs).toHaveLength(20);
-    expect(players).toHaveLength(440);
-    expect(new Set(players.map(p => p.name)).size).toBe(440);
+    expect(clubs).toHaveLength(40);
+    expect(clubs.filter(c => c.tier === 1)).toHaveLength(20);
+    expect(players).toHaveLength(880);
+    expect(new Set(players.map(p => p.name)).size).toBe(880);
     expect(clubs.find(c => c.id === 'mut')?.budget).toBe(40);
   });
   it('builds a double round robin: 380 matches, each pair home and away', () => {

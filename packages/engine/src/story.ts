@@ -97,9 +97,10 @@ function userResults(s: GameState): ('W' | 'D' | 'L')[] {
 }
 
 function tableNow(s: GameState): { clubId: string; points: number }[] {
-  const pts = new Map(s.clubs.map(c => [c.id, 0]));
+  const tier = s.clubs.find(c => c.id === s.userClubId)?.tier ?? 1;
+  const pts = new Map(s.clubs.filter(c => (c.tier ?? 1) === tier).map(c => [c.id, 0]));
   for (const f of s.fixtures) {
-    if (f.homeGoals === undefined || f.awayGoals === undefined) continue;
+    if (f.comp || f.homeGoals === undefined || f.awayGoals === undefined || !pts.has(f.home) || !pts.has(f.away)) continue;
     if (f.homeGoals > f.awayGoals) pts.set(f.home, pts.get(f.home)! + 3);
     else if (f.homeGoals < f.awayGoals) pts.set(f.away, pts.get(f.away)! + 3);
     else { pts.set(f.home, pts.get(f.home)! + 1); pts.set(f.away, pts.get(f.away)! + 1); }
@@ -217,7 +218,8 @@ export function afterUserMatch(s: GameState, rng: Rng, m: MatchResult, gpMult: n
   }
   // 5,000-1: a bottom-half club top at Christmas.
   const t = tableNow(s);
-  const repRank = [...s.clubs].sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
+  const myTier = s.clubs.find(c => c.id === s.userClubId)?.tier ?? 1;
+  const repRank = s.clubs.filter(c => (c.tier ?? 1) === myTier).sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
   if (s.week === 19 && repRank > 10 && t[0]?.clubId === s.userClubId && canMoment(s, '5000-1')) {
     s.flags.fairytale = s.season;
     recordMoment(s, '5000-1', 'Top of the league at Christmas. The bookies had you at 5,000–1. Spirit will not drop below 70 this season.');
@@ -277,7 +279,7 @@ export function generateStoryEvents(s: GameState, rng: Rng, badShare: number): v
   ensureStory(s);
   if (s.sacked || s.week > 38) return;
   const user = s.clubs.find(c => c.id === s.userClubId)!;
-  const fx = s.fixtures.find(f => f.week === s.week && (f.home === s.userClubId || f.away === s.userClubId));
+  const fx = s.fixtures.find(f => !f.comp && f.week === s.week && (f.home === s.userClubId || f.away === s.userClubId));
   const oppId = fx ? (fx.home === s.userClubId ? fx.away : fx.home) : undefined;
   const opp: Club | undefined = oppId ? s.clubs.find(c => c.id === oppId) : undefined;
   const results = userResults(s);

@@ -25,6 +25,30 @@ export const CLUBS: ReadonlyArray<Omit<Club, 'budget'>> = [
   { id: 'bnl', name: 'Burnlee', short: 'BNL', rep: 58, colour: '#6C1D45' },
 ];
 
+/** The Second Division: 20 more parody clubs, a level below. */
+export const CLUBS2: ReadonlyArray<Omit<Club, 'budget'>> = [
+  { id: 'lcz', name: 'Leicester Cityzen', short: 'LCZ', rep: 58, colour: '#003090', tier: 2 },
+  { id: 'sto', name: 'Southamptoff', short: 'STO', rep: 57, colour: '#D71920', tier: 2 },
+  { id: 'ips', name: 'Ipswitch Town', short: 'IPS', rep: 56, colour: '#0044A9', tier: 2 },
+  { id: 'swd', name: 'Sheffield Wednesdaze', short: 'SWD', rep: 55, colour: '#1E5EB3', tier: 2 },
+  { id: 'nrw', name: 'Norwitch', short: 'NRW', rep: 54, colour: '#FFF200', tier: 2 },
+  { id: 'wfj', name: 'Watfjord', short: 'WFJ', rep: 54, colour: '#FBEE23', tier: 2 },
+  { id: 'mbr', name: 'Middlesbrugh', short: 'MBR', rep: 53, colour: '#E11B22', tier: 2 },
+  { id: 'wbr', name: 'West Bromance', short: 'WBR', rep: 53, colour: '#122F67', tier: 2 },
+  { id: 'stk', name: 'Stoke-on-Trend', short: 'STK', rep: 52, colour: '#E03A3E', tier: 2 },
+  { id: 'cov', name: 'Coventree', short: 'COV', rep: 51, colour: '#59CBE8', tier: 2 },
+  { id: 'hul', name: 'Hullo City', short: 'HUL', rep: 51, colour: '#F5A12D', tier: 2 },
+  { id: 'swa', name: 'Swanzee', short: 'SWA', rep: 50, colour: '#EEEEEE', tier: 2 },
+  { id: 'cdf', name: 'Cardiff Citadel', short: 'CDF', rep: 50, colour: '#0070B5', tier: 2 },
+  { id: 'bcy', name: 'Bristol Simcity', short: 'BCY', rep: 49, colour: '#E21F26', tier: 2 },
+  { id: 'mlw', name: 'Millwall-E', short: 'MLW', rep: 49, colour: '#001D5E', tier: 2 },
+  { id: 'qps', name: 'Queens Park Strangers', short: 'QPS', rep: 48, colour: '#1D5BA4', tier: 2 },
+  { id: 'pne', name: 'Preston North Endless', short: 'PNE', rep: 48, colour: '#F4F4F4', tier: 2 },
+  { id: 'bbr', name: 'Blackburn Roversaurus', short: 'BBR', rep: 47, colour: '#009EE0', tier: 2 },
+  { id: 'dbc', name: 'Derby Countdown', short: 'DBC', rep: 46, colour: '#E6E6E6', tier: 2 },
+  { id: 'ltn', name: 'Luton Towm', short: 'LTN', rep: 45, colour: '#F78F1E', tier: 2 },
+];
+
 const FIRST = [
   'Kevin', 'Olu', 'Barry', 'Sven', 'Rico', 'Pip', 'Dex', 'Marco', 'Tomás', 'Gus', 'Dmitri', 'Jonno', 'Ivo',
   'Ayo', 'Zippy', 'Les', 'Terry', 'Hands', 'Fenwick', 'Big Sam', 'Lenny', 'Kaz', 'Bjorn', 'Dimi', 'Rafa',
@@ -87,11 +111,14 @@ export function makePlayer(rng: Rng, id: string, clubId: string, pos: Position, 
   };
 }
 
-export function generateLeague(rng: Rng, startBudget: number, userClubId: string): { clubs: Club[]; players: Player[] } {
-  const used = new Set<string>();
+export function generateLeague(rng: Rng, startBudget: number, userClubId: string, only?: ReadonlyArray<Omit<Club, 'budget'>>, startN = 0, usedNames?: Set<string>): { clubs: Club[]; players: Player[] } {
+  const used = usedNames ?? new Set<string>();
   const players: Player[] = [];
-  const clubs: Club[] = CLUBS.map(c => ({ ...c, budget: c.id === userClubId ? startBudget : Math.round(20 + (c.rep - 55) * 1.6) }));
-  let n = 0;
+  const clubs: Club[] = [
+    ...CLUBS.map(c => ({ ...c, tier: 1 as const, budget: c.id === userClubId ? startBudget : Math.round(20 + (c.rep - 55) * 1.6) })),
+    ...CLUBS2.map(c => ({ ...c, tier: 2 as const, budget: c.id === userClubId ? startBudget : Math.round(8 + (c.rep - 40) * 0.8) })),
+  ].filter(c => !only || only.some(o => o.id === c.id));
+  let n = startN;
   for (const club of clubs) {
     const seen: Partial<Record<Position, number>> = {};
     for (const pos of SQUAD_SHAPE) {

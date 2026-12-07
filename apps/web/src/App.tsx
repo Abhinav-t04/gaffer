@@ -6,12 +6,12 @@ import { Backroom, Casino } from './screens/Dark';
 import { Legacy } from './screens/Legacy';
 import { Creator, DifficultyPick, newDraft, type Draft } from './screens/Setup';
 import { Hub, Matchday } from './screens/Hub';
-import { LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
+import { CupScreen, LeagueTable, SettingsScreen, Squad, Tactics } from './screens/Club';
 import { load, save, type Screen, type Session, type Settings } from './store';
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
-  { id: 'table', label: 'Table' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
+  { id: 'table', label: 'Table' }, { id: 'cup', label: 'Cup' }, { id: 'transfers', label: 'Transfers' }, { id: 'finances', label: 'Finances' },
   { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' }, { id: 'casino', label: 'Casino' },
   { id: 'backroom', label: 'Backroom' }, { id: 'career', label: 'Career' },
   { id: 'settings', label: 'Settings' },
@@ -74,6 +74,7 @@ export function App() {
       {screen === 'squad' && <Squad game={game} />}
       {screen === 'tactics' && <Tactics game={game} onChange={(t: Tactic) => setGame({ ...game, tactics: { ...game.tactics, [game.userClubId]: t } }, 'tactics')} />}
       {screen === 'table' && <LeagueTable game={game} />}
+      {screen === 'cup' && <CupScreen game={game} />}
       {screen === 'transfers' && <Transfers game={game} setGame={g => setGame(g, 'transfers')} />}
       {screen === 'finances' && <Finances game={game} setGame={g => setGame(g, 'finances')} />}
       {screen === 'chirpr' && <Chirpr game={game} />}

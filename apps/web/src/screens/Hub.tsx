@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, table, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, CUP_NAME, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 
 const FOCUS: { id: Focus; note: string }[] = [
@@ -21,7 +21,11 @@ function Meter({ name, value, suffix = '' }: { name: string; value: number; suff
 }
 
 export function nextFixture(g: GameState) {
-  return g.fixtures.find(f => f.week === g.week && (f.home === g.userClubId || f.away === g.userClubId));
+  return g.fixtures.find(f => !f.comp && f.week === g.week && (f.home === g.userClubId || f.away === g.userClubId));
+}
+
+export function nextCupTie(g: GameState) {
+  return g.fixtures.find(f => f.comp === 'cup' && f.week === g.week && f.homeGoals === undefined && (f.home === g.userClubId || f.away === g.userClubId));
 }
 
 const BRIEFING = [
@@ -63,6 +67,8 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
   const t = table(game);
   const pos = t.findIndex(r => r.clubId === game.userClubId) + 1;
   const fx = nextFixture(game);
+  const cupTie = nextCupTie(game);
+  const cupOpp = cupTie ? clubById(game, cupTie.home === game.userClubId ? cupTie.away : cupTie.home) : undefined;
   const opp = fx ? clubById(game, fx.home === game.userClubId ? fx.away : fx.home) : undefined;
   const actions = ACTIONS.filter(a => !(a.adult && (settings.familyFriendly || !game.adultContent)));
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : p.length < cfg.actionsPerWeek ? [...p, id] : p));
@@ -89,7 +95,7 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
         {seasonOver ? (
           <div className="card" style={{ borderTop: '3px solid var(--yellow)' }}>
             <h1>Season {game.season} done</h1>
-            <p>{club.name} finished <strong>{pos}</strong>. Prize money and a new set of fixtures are waiting.</p>
+            <p>{club.name} finished <strong>{pos}</strong> in the {tierName(userTier(game))}.{userTier(game) === 1 && pos > 17 ? ' Relegated.' : userTier(game) === 2 && pos <= 3 ? ' Promoted!' : ''} Prize money and a new set of fixtures are waiting.</p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button className="btn" onClick={onNextSeason}>Start season {game.season + 1} →</button>
               <button className="btn ghost" onClick={onRetire}>Retire and see your legacy</button>
@@ -138,12 +144,15 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
               <span style={{ fontSize: 14 }}>Manager: <strong>{game.managers[opp.id]!.name}</strong> <span className="muted">({game.managers[opp.id]!.personality})</span>{(game.grudges[opp.id] ?? 0) > 0 ? <span className="warn"> · grudge {Math.round(game.grudges[opp.id]!)}</span> : ''}</span>
             )}
             <span className="mono muted" style={{ fontSize: 12 }}>Referee {refereeFor(game, fx).name} · {weatherFor(game, fx)}</span>
+            {cupTie && cupOpp && (
+              <span className="warn" style={{ fontSize: 14 }}>Midweek: {CUP_NAME} {roundName(cupTie.round ?? 1)}{cupTie.replay ? ' replay' : ''} {cupTie.home === game.userClubId ? 'at home to' : 'away at'} {cupOpp.name}. Two games this week: watch the legs.</span>
+            )}
             <button className="btn" disabled={mustAnswer} onClick={() => { onPlay(picked, focus); setPicked([]); }}>Play matchday →</button>
             {mustAnswer && <span className="warn" style={{ fontSize: 13 }}>Answer the decisions waiting on you first.</span>}
           </div>
         )}
         <div className="card">
-          <h2>Table</h2>
+          <h2>{tierName(userTier(game))}</h2>
           <table>
             <tbody>
               {t.slice(0, 8).map((r, i) => (
@@ -194,7 +203,8 @@ function Decisions({ game, onResolve }: { game: GameState; onResolve: (id: strin
 }
 
 export function Matchday({ game, report, settings, onDone }: { game: GameState; report: WeekReport; settings: Settings; onDone: () => void }) {
-  const m = report.userMatch;
+  const [leg, setLeg] = useState<'league' | 'cup'>(report.userMatch ? 'league' : 'cup');
+  const m = leg === 'cup' ? report.userCupMatch : report.userMatch;
   const delay = SPEED_MS[settings.matchSpeed];
   const [minute, setMinute] = useState(delay === 0 ? 90 : 0);
   useEffect(() => {
@@ -209,11 +219,14 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
   const hg = shown.filter(e => scoring.includes(e.kind) && e.side === 'home').length;
   const ag = shown.filter(e => scoring.includes(e.kind) && e.side === 'away').length;
   const done = minute >= 90;
+  const cupNext = leg === 'league' && !!report.userCupMatch;
+  const cupNotes = report.notes.filter(n => n.startsWith(CUP_NAME) || n.startsWith('Giant-killed'));
   const colour = (k: string) => (scoring.includes(k) || k === 'moment' ? 'var(--yellow)' : k === 'red' || k === 'injury' || k === 'disallowed' ? 'var(--red)' : k === 'yellow' ? 'var(--orange)' : k === 'talk' ? 'var(--link)' : 'var(--muted)');
   const big = (k: string) => scoring.includes(k) || k === 'moment' || k === 'talk';
   return (
     <div className="row">
       <section className="grow">
+        {leg === 'cup' && <span className="label" style={{ color: 'var(--yellow)' }}>Midweek · {CUP_NAME}</span>}
         <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ flex: '1 1 200px' }}>{name(m.home)}</h2>
           <div style={{ textAlign: 'center' }}>
@@ -222,6 +235,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           </div>
           <h2 style={{ flex: '1 1 200px', textAlign: 'right' }}>{name(m.away)}</h2>
         </div>
+        {done && leg === 'cup' && cupNotes.map((n, i) => <div key={i} className="banner">{n}</div>)}
         <div className="card">
           <h2>Live feed</h2>
           <div className="feed">
@@ -239,9 +253,10 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           </tbody></table>
           {m.referee && <span className="mono muted" style={{ fontSize: 12 }}>Referee {m.referee}{m.weather && m.weather !== 'Clear' ? ` · ${m.weather}` : ''}</span>}
           {!done && <button className="pill" onClick={() => setMinute(90)}>Skip to full time</button>}
-          {done && <button className="btn" onClick={onDone}>Continue →</button>}
+          {done && cupNext && <button className="btn" onClick={() => { setLeg('cup'); setMinute(delay === 0 ? 90 : 0); }}>Midweek cup tie →</button>}
+          {done && !cupNext && <button className="btn" onClick={onDone}>Continue →</button>}
         </div>
-        {done && (
+        {done && leg === 'league' && (
           <div className="card">
             <h2>Around the league</h2>
             {report.results.filter(r => r !== m).map((r, i) => (
@@ -249,9 +264,9 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
                 <span>{name(r.home)}</span><span className="mono">{r.homeGoals}–{r.awayGoals}</span><span style={{ textAlign: 'right' }}>{name(r.away)}</span>
               </div>
             ))}
-            {report.notes.filter(n => /Sacked|survived/.test(n)).map((n, i) => <div key={i} className="banner">{n}</div>)}
           </div>
         )}
+        {done && (!cupNext) && report.notes.filter(n => /Sacked|survived|PROMOTED|Relegated/.test(n)).map((n, i) => <div key={i} className="banner">{n}</div>)}
       </aside>
     </div>
   );

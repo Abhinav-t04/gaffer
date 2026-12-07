@@ -46,6 +46,8 @@ export interface Club {
   /** £M */
   budget: number;
   colour: string;
+  /** League tier: 1 = Hyperleague, 2 = the Second Division. Missing means 1 (old saves). */
+  tier?: 1 | 2;
 }
 
 export type Mentality = 'Cautious' | 'Balanced' | 'Attacking' | 'All-out';
@@ -90,6 +92,25 @@ export interface Fixture {
   away: string;
   homeGoals?: number;
   awayGoals?: number;
+  /** Missing = league match. 'cup' = a Hyper Cuppa tie, played midweek. */
+  comp?: 'cup';
+  /** Cup round, 1 = round of 32 ... 5 = final. */
+  round?: number;
+  replay?: boolean;
+  /** Cup tie winner (after a replay or penalties when level). */
+  winner?: string;
+  /** Penalty shoot-out score, home first, e.g. "4-3". */
+  pens?: string;
+}
+
+export interface CupState {
+  /** Clubs still in the cup. */
+  alive: string[];
+  /** Round being played, 1-5; 6 when the final has been played. */
+  round: number;
+  winner?: string;
+  /** Best round the user reached this season (6 = won it). */
+  userBest: number;
 }
 
 export interface TableRow {
@@ -211,6 +232,8 @@ export interface GameState {
   dark: DarkState;
   /** Added in step 6: one row per finished season. */
   career: CareerSeason[];
+  /** Added in v1.1: the domestic cup. */
+  cup: CupState;
 }
 
 export interface CareerSeason {
@@ -223,6 +246,12 @@ export interface CareerSeason {
   lost: number;
   gf: number;
   ga: number;
+  /** League tier played in (v1.1; missing = 1). */
+  tier?: 1 | 2;
+  /** Best cup round reached (6 = won). */
+  cup?: number;
+  /** 'up' promoted, 'down' relegated at the end of this season. */
+  move?: 'up' | 'down';
 }
 
 export interface Card { r: string; s: string }

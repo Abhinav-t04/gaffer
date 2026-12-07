@@ -4,6 +4,7 @@ import { CLUBS, generateLeague, makePlayer } from './generate';
 import { simulateMatch, triangle, type MatchOptions, type Side } from './match';
 import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
+import { cupUnderdogBoost, movers, playCupWeek, quickResult, startCup, tierClubs, tierName, userTier } from './leagues';
 import { absWeek, afterUserMatch, ensureStory, generateStoryEvents, personalityTactic, setupUserMatch } from './story';
 import { FORMATIONS, pickEleven } from './positions';
 import { Rng } from './rng';
@@ -54,6 +55,14 @@ export function makeFixtures(rng: Rng, clubIds: string[]): Fixture[] {
   return fixtures;
 }
 
+/** Both tiers' league fixtures for a season. */
+export function leagueFixtures(rng: Rng, clubs: Club[]): Fixture[] {
+  return [1, 2].flatMap(tier => {
+    const ids = clubs.filter(c => (c.tier ?? 1) === tier).map(c => c.id);
+    return ids.length ? makeFixtures(rng, ids) : [];
+  });
+}
+
 export interface NewGameOptions {
   seed: number;
   difficulty: Difficulty;
@@ -77,13 +86,15 @@ export function newGame(opts: NewGameOptions): GameState {
   const state: GameState = {
     version: 1, seed: opts.seed, rngState: rng.state, difficulty: opts.difficulty, season: 1, week: 1,
     userClubId, gaffer: opts.gaffer, gafferPoints: 1000 - gafferSpend(opts.gaffer), meters,
-    clubs, players, fixtures: makeFixtures(rng, clubs.map(c => c.id)), tactics,
+    clubs, players, fixtures: leagueFixtures(rng, clubs), tactics,
     lossStreak: 0, weekEdge: 0, sacked: false, log: [`Season 1 begins. ${opts.gaffer.name} takes charge of ${clubs.find(c => c.id === userClubId)?.name}.`],
     finance: { ledger: [], seasonTransferSpend: 0, seasonTransferIncome: 0, seasonRevenue: 0, seasonWages: 0 },
     deductions: {}, pending: [],
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
-    dark: emptyDark(), career: [],
+    dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
   };
+  startCup(state, rng);
+  state.rngState = rng.state;
   ensureStory(state);
   // Draw week 1's decisions from a separate stream so they never shift the season's results.
   const side = new Rng(opts.seed ^ 0x5eed);
@@ -104,11 +115,13 @@ export function aiTactic(rng: Rng, club: Club, squad: Player[]): Tactic {
   return { formation: best, mentality: club.rep >= 82 ? 'Attacking' : club.rep <= 62 ? 'Cautious' : 'Balanced', line: club.rep >= 82 ? 'High' : 'Normal', tempo: 'Normal', style };
 }
 
-export function table(state: GameState): TableRow[] {
-  const rows = new Map<string, TableRow>(state.clubs.map(c => [c.id, { clubId: c.id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }]));
+/** League table for a tier (default: the user's tier). Cup ties do not count. */
+export function table(state: GameState, tier: 1 | 2 = userTier(state)): TableRow[] {
+  const rows = new Map<string, TableRow>(tierClubs(state, tier).map(c => [c.id, { clubId: c.id, played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, points: 0 }]));
   for (const f of state.fixtures) {
-    if (f.homeGoals === undefined || f.awayGoals === undefined) continue;
-    const h = rows.get(f.home)!, a = rows.get(f.away)!;
+    if (f.comp || f.homeGoals === undefined || f.awayGoals === undefined) continue;
+    const h = rows.get(f.home), a = rows.get(f.away);
+    if (!h || !a) continue;
     h.played++; a.played++; h.gf += f.homeGoals; h.ga += f.awayGoals; a.gf += f.awayGoals; a.ga += f.homeGoals;
     if (f.homeGoals > f.awayGoals) { h.won++; a.lost++; h.points += 3; }
     else if (f.homeGoals < f.awayGoals) { a.won++; h.lost++; a.points += 3; }
@@ -187,6 +200,8 @@ export function planWeek(state: GameState, actionIds: string[], focus: Focus = '
 export interface WeekReport {
   week: number;
   userMatch?: MatchResult;
+  /** The user's midweek cup tie, if there was one. */
+  userCupMatch?: MatchResult;
   results: MatchResult[];
   position: number;
   sacked: boolean;
@@ -208,10 +223,12 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   let userMatch: MatchResult | undefined;
   const clubName = (id: string) => s.clubs.find(c => c.id === id)?.name ?? id;
 
-  for (const f of s.fixtures.filter(x => x.week === s.week)) {
+  const myTier = userTier(s);
+  const play = (f: Fixture, cupEdge = 0): MatchResult => {
     const isUser = f.home === s.userClubId || f.away === s.userClubId;
     const setup = isUser ? setupUserMatch(s, f, rng) : undefined;
     if (setup) notes.push(...setup.preNotes);
+    const underdog = f.comp === 'cup' ? cupUnderdogBoost(s, f.home, f.away) : null;
     const side = (id: string): Side => {
       const tactic = id === s.userClubId ? { ...s.tactics[id]! } : personalityTactic(s, id, { ...s.tactics[id]! });
       // Hard modes: rivals counter the style you lean on.
@@ -221,18 +238,61 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
         if (rng.chance(0.5)) tactic.style = counter[mine];
       }
       const isMe = id === s.userClubId;
+      const giant = underdog?.id === id ? underdog.boost * 60 : 0;
       return {
         clubId: id, clubName: clubName(id), squad: s.players.filter(p => p.clubId === id), tactic,
-        edge: isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge : 0,
+        edge: giant + (isMe ? s.weekEdge + (s.meters.spirit - 60) * 0.05 + (setup?.edgeDelta ?? 0) + s.dark.week.edge + cupEdge : 0),
         confidence: isMe ? s.meters.confidence : 60,
       };
     };
     const opts: MatchOptions = { injuryMultiplier: isUser ? cfg.injuryMultiplier : 1, commentary: isUser, ...(setup?.options ?? {}) };
-    const r = simulateMatch(rng, side(f.home), side(f.away), opts);
+    return simulateMatch(rng, side(f.home), side(f.away), opts);
+  };
+
+  for (const f of s.fixtures.filter(x => x.week === s.week && !x.comp)) {
+    const isUser = f.home === s.userClubId || f.away === s.userClubId;
+    if (s.clubs.find(c => c.id === f.home)?.tier !== myTier && !isUser) {
+      // The other tier: a quick result from team strength.
+      [f.homeGoals, f.awayGoals] = quickResult(rng, s, f.home, f.away);
+      continue;
+    }
+    const r = play(f);
     f.homeGoals = r.homeGoals; f.awayGoals = r.awayGoals;
     results.push(r);
     if (isUser) userMatch = r;
   }
+
+  // Midweek: the Hyper Cuppa. Two games in a week is what drains a squad.
+  let userCupMatch: MatchResult | undefined;
+  const cupWeek = playCupWeek(s, rng, f => {
+    const r = play(f);
+    userCupMatch = r;
+    return [r.homeGoals, r.awayGoals];
+  });
+  if (userCupMatch && cupWeek.userTie) {
+    const tie = cupWeek.userTie;
+    const home = tie.home === s.userClubId;
+    const opp = home ? tie.away : tie.home;
+    const won = tie.winner === s.userClubId, lost = !!tie.winner && !won;
+    const m = s.meters;
+    if (won) {
+      m.spirit = clamp(m.spirit + 3); m.confidence = clamp(m.confidence + 4); m.fanMood = clamp(m.fanMood + 3);
+      s.gafferPoints += Math.round((tie.round === 5 ? 200 : 10) * cfg.gafferPointsMultiplier);
+      if (tie.round === 5) {
+        m.boardTrust = clamp(m.boardTrust + 10); m.fanMood = clamp(m.fanMood + 15);
+        s.flags.cupWon = s.season;
+      }
+    } else if (lost) {
+      const oppClub = s.clubs.find(c => c.id === opp)!, me = s.clubs.find(c => c.id === s.userClubId)!;
+      const giantKilled = (oppClub.tier ?? 1) > (me.tier ?? 1) || oppClub.rep + 12 <= me.rep;
+      m.confidence = clamp(m.confidence - 3);
+      if (giantKilled) {
+        m.fanMood = clamp(m.fanMood - 8); m.boardTrust = clamp(m.boardTrust - 4 * cfg.boardHarshness);
+        cupWeek.notes.push(`Giant-killed by ${oppClub.name}. The memes are already out.`);
+      }
+    }
+  }
+  notes.push(...cupWeek.notes);
 
   // Suspensions served, yellow-card bans, weekly recovery.
   for (const p of s.players) {
@@ -278,7 +338,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   const t = table(s);
   const position = t.findIndex(r => r.clubId === s.userClubId) + 1;
   if (s.week >= 6) {
-    const expected = [...s.clubs].sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
+    const expected = tierClubs(s, myTier).sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
     s.meters.boardTrust = clamp(s.meters.boardTrust + (expected - position) * 0.15 * (position > expected ? cfg.boardHarshness : 1));
   }
   const m = s.meters;
@@ -320,7 +380,9 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       s.gafferPoints += Math.round(500 * cfg.gafferPointsMultiplier);
       notes.push('INVINCIBLES. A whole season unbeaten. +500 Gaffer Points.');
     }
-    notes.push(`Season ${s.season} survived. Final position: ${finalPos}.`);
+    notes.push(`Season ${s.season} survived. Final position: ${finalPos} in the ${tierName(myTier)}.`);
+    if (myTier === 1 && finalPos > 17) notes.push('Relegated to the Second Division. The board is not happy.');
+    if (myTier === 2 && finalPos <= 3) { notes.push('PROMOTED to the Hyperleague!'); s.gafferPoints += Math.round(150 * cfg.gafferPointsMultiplier); }
     recordSeason(s);
   }
   if (!s.sacked && s.week <= SEASON_WEEKS) {
@@ -330,7 +392,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   }
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
-  return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), results, position, sacked: s.sacked, notes } };
+  return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), ...(userCupMatch ? { userCupMatch } : {}), results, position, sacked: s.sacked, notes } };
 }
 
 /**
@@ -344,7 +406,8 @@ export function startNextSeason(state: GameState): GameState {
   if (state.flags?.retired) throw new Error('You have retired.');
   const s = migrate(clone(state));
   const rng = Rng.fromState(s.rngState);
-  const final = table(s);
+  const final1 = table(s, 1), final2 = table(s, 2);
+  const { down, up } = movers(final1, final2);
   for (const p of s.players) {
     p.age++;
     const a = p.attrs;
@@ -359,11 +422,30 @@ export function startNextSeason(state: GameState): GameState {
     }
     p.fitness = 100; p.injuredWeeks = 0; p.suspendedWeeks = 0; p.yellowCards = 0;
   }
-  final.forEach((row, i) => {
+  const pay = (rows: { clubId: string }[], per: number) => rows.forEach((row, i) => {
     const club = s.clubs.find(c => c.id === row.clubId)!;
-    const prize = Math.round((20 - i) * 2.5 * 10) / 10;
-    club.budget = Math.round((club.budget + prize) * 10) / 10;
+    club.budget = Math.round((club.budget + (rows.length - i) * per) * 10) / 10;
   });
+  pay(final1, 2.5); pay(final2, 0.6);
+  // Promotion and relegation: three up, three down. Parachute money softens the fall.
+  for (const id of down) {
+    const c = s.clubs.find(x => x.id === id)!;
+    c.tier = 2; c.rep = Math.max(40, c.rep - 3); c.budget = Math.round((c.budget + 12) * 10) / 10;
+  }
+  for (const id of up) {
+    const c = s.clubs.find(x => x.id === id)!;
+    c.tier = 1; c.rep = Math.min(95, c.rep + 3); c.budget = Math.round((c.budget + 10) * 10) / 10;
+  }
+  const name = (id: string) => s.clubs.find(c => c.id === id)?.name ?? id;
+  s.log.push(`Relegated: ${down.map(name).join(', ')}. Promoted: ${up.map(name).join(', ')}.`);
+  if (down.includes(s.userClubId)) {
+    s.meters.boardTrust = Math.max(5, s.meters.boardTrust - 20);
+    s.log.push('Life in the Second Division. £12M parachute money. The board wants an instant bounce back.');
+  }
+  if (up.includes(s.userClubId)) {
+    s.meters.boardTrust = Math.min(100, s.meters.boardTrust + 15);
+    s.meters.fanMood = Math.min(100, s.meters.fanMood + 15);
+  }
   const left = expireContracts(s, rng);
   if (left.length) s.log.push(`Contracts ran out: ${left.join(', ')} left on a free.`);
   refillSquads(s, rng);
@@ -376,7 +458,8 @@ export function startNextSeason(state: GameState): GameState {
   s.week = 1;
   s.lossStreak = 0;
   s.weekEdge = 0;
-  s.fixtures = makeFixtures(rng, s.clubs.map(c => c.id));
+  s.fixtures = leagueFixtures(rng, s.clubs);
+  startCup(s, rng);
   for (const c of s.clubs) if (c.id !== s.userClubId) s.tactics[c.id] = aiTactic(rng, c, s.players.filter(p => p.clubId === c.id));
   for (const k of Object.keys(s.grudges)) s.grudges[k] = Math.round((s.grudges[k] ?? 0) * 0.7);
   s.log.push(`Season ${s.season} begins.`);

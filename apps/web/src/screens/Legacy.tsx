@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { careerSummary, clubById, type GameState } from '@gaffer/engine';
+import { careerSummary, clubById, roundName, tierName, type GameState } from '@gaffer/engine';
 import { addToHall, loadHall, type HallEntry } from '../store';
 
 export function careerId(g: GameState): string {
@@ -29,7 +29,7 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
           {ended && <p style={{ margin: 0 }}>{game.log[game.log.length - 1]}</p>}
           <div className="grid g4">
             <div className="card meter"><span className="label">Legacy score</span><span className="v" style={{ color: 'var(--yellow)' }}>{s.score.toLocaleString()}</span></div>
-            <div className="card meter"><span className="label">Titles</span><span className="v">{s.titles}</span></div>
+            <div className="card meter"><span className="label">Titles · cups</span><span className="v">{s.titles} · {s.cups}</span></div>
             <div className="card meter"><span className="label">Best finish</span><span className="v">{s.bestFinish || '–'}</span></div>
             <div className="card meter"><span className="label">W / D / L</span><span className="v" style={{ fontSize: 22 }}>{s.won} / {s.drawn} / {s.lost}</span></div>
           </div>
@@ -38,16 +38,18 @@ export function Legacy({ game, onNewCareer }: { game: GameState; onNewCareer: ()
         <div className="card">
           <h2>Season by season</h2>
           <table>
-            <thead><tr><th>Season</th><th>Club</th><th className="n">Finish</th><th className="n">Pts</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GD</th></tr></thead>
+            <thead><tr><th>Season</th><th>Club</th><th>League</th><th className="n">Finish</th><th>Cup</th><th className="n">Pts</th><th className="n">W</th><th className="n">D</th><th className="n">L</th><th className="n">GD</th></tr></thead>
             <tbody>
               {s.seasons.map(r => (
                 <tr key={r.season}>
                   <td className="mono">{r.season}{r.partial ? ' (so far)' : ''}</td><td>{clubById(game, r.clubId)?.name}</td>
-                  <td className="n" style={{ color: r.position === 1 && !r.partial ? 'var(--yellow)' : undefined }}>{r.position}{r.position === 1 && !r.partial ? ' (champions)' : ''}</td>
+                  <td>{tierName(r.tier ?? 1)}</td>
+                  <td className="n" style={{ color: r.position === 1 && !r.partial ? 'var(--yellow)' : undefined }}>{r.position}{r.position === 1 && !r.partial ? ' (champions)' : ''}{r.move === 'up' ? ' ↑' : r.move === 'down' ? ' ↓' : ''}</td>
+                  <td>{r.cup === 6 ? 'Winners' : r.cup ? roundName(r.cup) : '–'}</td>
                   <td className="n">{r.points}</td><td className="n">{r.won}</td><td className="n">{r.drawn}</td><td className="n">{r.lost}</td><td className="n">{r.gf - r.ga}</td>
                 </tr>
               ))}
-              {!s.seasons.length && <tr><td colSpan={8} className="muted">No matches yet.</td></tr>}
+              {!s.seasons.length && <tr><td colSpan={10} className="muted">No matches yet.</td></tr>}
             </tbody>
           </table>
           <span className="muted" style={{ fontSize: 13 }}>Score: each finished season earns (21 − finish) × 10 plus its points, +300 for a title, +100 for the top four; partial seasons count their points; every Legends moment adds 25. Then × the difficulty multiplier.</span>

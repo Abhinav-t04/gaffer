@@ -20,6 +20,7 @@ const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 const money = (v: number) => Math.round(v * 10) / 10;
 
 export { hash01 } from './hash';
+import { ensureLeagues, tierClubs, userTier } from './leagues';
 import { hash01 } from './hash';
 
 /** Fill fields added after v1 saves were made. */
@@ -31,6 +32,7 @@ export function migrate(state: GameState): GameState {
   ensureStory(s);
   ensureDark(s);
   s.career ??= [];
+  ensureLeagues(s);
   return s;
 }
 
@@ -182,8 +184,9 @@ export function weeklyIncome(state: GameState, club: Club, home: boolean): { gat
   const fans = (clubId: string) => (clubId === state.userClubId ? state.meters.fanMood : 60);
   return {
     gate: home ? money((club.rep * 0.02) * (0.7 + fans(club.id) / 200)) : 0,
-    tv: money(0.4 + club.rep * 0.01),
-    sponsor: money(0.1 + club.rep * 0.003),
+    // The Second Division's TV deal is a fraction of the Hyperleague's.
+    tv: money((0.4 + club.rep * 0.01) * ((club.tier ?? 1) === 2 ? 0.45 : 1)),
+    sponsor: money((0.1 + club.rep * 0.003) * ((club.tier ?? 1) === 2 ? 0.7 : 1)),
   };
 }
 
@@ -251,7 +254,7 @@ function clubName(s: GameState, id: string): string {
 }
 
 function expectedPosition(s: GameState): number {
-  return [...s.clubs].sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
+  return tierClubs(s, userTier(s)).sort((a, b) => b.rep - a.rep).findIndex(c => c.id === s.userClubId) + 1;
 }
 
 /** Create this week's decisions (called before each week is played). */

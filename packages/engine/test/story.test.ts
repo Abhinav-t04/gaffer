@@ -19,7 +19,7 @@ describe('story setup', () => {
     for (const k of ['adultContent', 'managers', 'grudges', 'moments', 'chirps', 'loan', 'eventLog', 'flags'] as const) delete old[k];
     const s = migrate(old as GameState);
     expect(s.adultContent).toBe(true);
-    expect(Object.keys(s.managers)).toHaveLength(19);
+    expect(Object.keys(s.managers)).toHaveLength(39);
     expect(() => playWeek(s)).not.toThrow();
   });
 

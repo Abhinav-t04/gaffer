@@ -248,7 +248,7 @@ export interface DealInfo {
 const DIFF_D: Record<string, number> = { 'Sunday League': 0.5, Gaffer: 1, 'Hard Graft': 1.3, 'Sacked by Christmas': 1.6 };
 
 export function nextUserFixture(s: GameState): Fixture | undefined {
-  return s.fixtures.find(f => f.week === s.week && (f.home === s.userClubId || f.away === s.userClubId));
+  return s.fixtures.find(f => !f.comp && f.week === s.week && (f.home === s.userClubId || f.away === s.userClubId));
 }
 
 export function refereeIntegrity(s: GameState, f: Fixture): number {
