@@ -6,6 +6,7 @@ import { backroomWeek, emptyDark, generateDarkEvents } from './dark';
 import { recordSeason } from './legacy';
 import { checkAchievements } from './achievements';
 import { pieWeek } from './clubhouse';
+import { galaxyClubName, galaxySquad, galaxyTactic, isGalaxyClub, playGalaxyWeek, startGalaxy } from './galaxy';
 import { BREAK_AFTER, internationalBreak, nationalJobOffer, summerTournament } from './intl';
 import { extrasWeek, titleParty, ultrasAfterMatch } from './extras';
 import { defaultStaff, endLoans, growthBonus, squadWeek, staffEdge, staffLevel } from './squad';
@@ -98,8 +99,10 @@ export function newGame(opts: NewGameOptions): GameState {
     adultContent: true, managers: {}, grudges: {}, moments: [], chirps: [], loan: null, eventLog: {}, flags: {},
     dark: emptyDark(), career: [], cup: { alive: [], round: 1, userBest: 0 },
     staff: defaultStaff(opts.seed), setPieces: {}, academy: [], mentors: {}, poker: null, achievements: {}, haggle: null, intlBreaks: [],
+    galaxy: { season: 1, groups: [], round: 7, userBest: 0 },
   };
   startCup(state, rng);
+  startGalaxy(state, rng, tierClubs(state, 1).sort((a, b) => b.rep - a.rep).slice(0, 4).map(c => c.id));
   state.rngState = rng.state;
   ensureStory(state);
   // Draw week 1's decisions from a separate stream so they never shift the season's results.
@@ -218,6 +221,8 @@ export interface WeekReport {
   userMatch?: MatchResult;
   /** The user's midweek cup tie, if there was one. */
   userCupMatch?: MatchResult;
+  /** The user's midweek Galaxy Cup game, if there was one. */
+  userGalaxyMatch?: MatchResult;
   results: MatchResult[];
   position: number;
   sacked: boolean;
@@ -237,7 +242,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   const suspendedBefore = new Set(s.players.filter(p => p.suspendedWeeks > 0).map(p => p.id));
   const results: MatchResult[] = [];
   let userMatch: MatchResult | undefined;
-  const clubName = (id: string) => s.clubs.find(c => c.id === id)?.name ?? id;
+  const clubName = (id: string) => s.clubs.find(c => c.id === id)?.name ?? galaxyClubName(id);
 
   const myTier = userTier(s);
   const play = (f: Fixture, cupEdge = 0): MatchResult => {
@@ -246,7 +251,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     if (setup) notes.push(...setup.preNotes);
     const underdog = f.comp === 'cup' ? cupUnderdogBoost(s, f.home, f.away) : null;
     const side = (id: string): Side => {
-      const tactic = id === s.userClubId ? { ...s.tactics[id]! } : personalityTactic(s, id, { ...s.tactics[id]! });
+      const tactic = id === s.userClubId ? { ...s.tactics[id]! } : isGalaxyClub(id) ? galaxyTactic(id) : personalityTactic(s, id, { ...s.tactics[id]! });
       // Hard modes: rivals counter the style you lean on.
       if (cfg.rivalsAdapt && id !== s.userClubId && isUser) {
         const mine = s.tactics[s.userClubId]!.style;
@@ -256,8 +261,8 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
       const isMe = id === s.userClubId;
       const giant = underdog?.id === id ? underdog.boost * 60 : 0;
       // Cup rotation (default on): rest your players under 75 fitness if 14 others are fit to play.
-      let squad = s.players.filter(p => p.clubId === id);
-      if (isMe && f.comp === 'cup' && !s.flags.cupStrongest) {
+      let squad = isGalaxyClub(id) ? galaxySquad(id) : s.players.filter(p => p.clubId === id);
+      if (isMe && f.comp && !s.flags.cupStrongest) {
         const able = squad.filter(p => p.injuredWeeks === 0 && p.suspendedWeeks === 0);
         const tired = able.filter(p => p.fitness < 75).sort((x, y) => x.fitness - y.fitness);
         const rest = new Set(tired.slice(0, Math.max(0, able.length - 14)).map(p => p.id));
@@ -325,6 +330,20 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     }
   }
   notes.push(...cupWeek.notes);
+
+  // Midweek: the Galaxy Cup.
+  let userGalaxyMatch: MatchResult | undefined;
+  const gx = playGalaxyWeek(s, rng, f => { const r = play(f); userGalaxyMatch = r; return [r.homeGoals, r.awayGoals]; });
+  if (userGalaxyMatch && gx.userTie) {
+    const t = gx.userTie, mine = t.home === s.userClubId ? t.homeGoals! : t.awayGoals!, theirs = t.home === s.userClubId ? t.awayGoals! : t.homeGoals!;
+    const m = s.meters;
+    if (t.winner === s.userClubId || (!t.winner && mine > theirs)) {
+      m.spirit = clamp(m.spirit + 3); m.confidence = clamp(m.confidence + 4); m.fanMood = clamp(m.fanMood + 3);
+      s.gafferPoints += Math.round((t.round === 6 ? 300 : 20) * cfg.gafferPointsMultiplier);
+      if (t.round === 6) { m.boardTrust = clamp(m.boardTrust + 12); m.fanMood = clamp(m.fanMood + 15); }
+    } else if (mine < theirs || (t.winner && t.winner !== s.userClubId)) m.confidence = clamp(m.confidence - 3);
+  }
+  notes.push(...gx.notes);
 
   // Suspensions served, yellow-card bans, weekly recovery.
   for (const p of s.players) {
@@ -419,7 +438,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
     if (myTier === 1 && finalPos > 17) notes.push('Relegated to the Second Division. The board is not happy.');
     if (myTier === 2 && finalPos <= 3) { notes.push('PROMOTED to the Hyperleague!'); s.gafferPoints += Math.round(150 * cfg.gafferPointsMultiplier); }
     recordSeason(s);
-    const won = myTier === 1 && finalPos === 1 ? 'Title' : s.flags.cupWon === s.season ? 'Cup' : myTier === 2 && finalPos <= 3 ? 'Promotion' : '';
+    const won = myTier === 1 && finalPos === 1 ? 'Title' : s.flags.galaxyWon === s.season ? 'Galaxy Cup' : s.flags.cupWon === s.season ? 'Cup' : myTier === 2 && finalPos <= 3 ? 'Promotion' : '';
     if (won) notes.push(...titleParty(s, rng, won));
     notes.push(...summerTournament(s, rng));
   }
@@ -435,7 +454,7 @@ export function playWeek(state: GameState, userTactic?: Tactic): { state: GameSt
   notes.push(...checkAchievements(s));
   s.rngState = rng.state;
   s.log.push(...notes.map(n => `S${s.season} W${s.week - 1}: ${n}`));
-  return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), ...(userCupMatch ? { userCupMatch } : {}), results, position, sacked: s.sacked, notes } };
+  return { state: s, report: { week: s.week - 1, ...(userMatch ? { userMatch } : {}), ...(userCupMatch ? { userCupMatch } : {}), ...(userGalaxyMatch ? { userGalaxyMatch } : {}), results, position, sacked: s.sacked, notes } };
 }
 
 /**
@@ -511,6 +530,7 @@ export function startNextSeason(state: GameState): GameState {
   s.weekEdge = 0;
   s.fixtures = leagueFixtures(rng, s.clubs);
   startCup(s, rng);
+  startGalaxy(s, rng, final1.slice(0, 4).map(r => r.clubId).filter(id => s.clubs.find(c => c.id === id)?.tier === 1));
   for (const c of s.clubs) if (c.id !== s.userClubId) s.tactics[c.id] = aiTactic(rng, c, s.players.filter(p => p.clubId === c.id));
   for (const k of Object.keys(s.grudges)) s.grudges[k] = Math.round((s.grudges[k] ?? 0) * 0.7);
   s.log.push(`Season ${s.season} begins.`);

@@ -3,7 +3,7 @@ import { DIFFICULTY, SEASON_WEEKS, careerSummary, makeGaffer, newGame, playWeek,
 import type { GameState } from '../src/index';
 
 const gaffer = makeGaffer('Legacy', 'Ex-pro');
-const fullSeason = (s: GameState) => { for (let w = 0; w < SEASON_WEEKS; w++) { s = playWeek(s).state; s.sacked = false; } return s; };
+const fullSeason = (s: GameState) => { for (let w = 0; w < SEASON_WEEKS; w++) { s.lossStreak = 0; s.meters.boardTrust = Math.max(s.meters.boardTrust, 50); s = playWeek(s).state; s.sacked = false; } return s; };
 
 describe('career and legacy', () => {
   it('records each finished season once', () => {

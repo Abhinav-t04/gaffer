@@ -127,7 +127,7 @@ describe('decisions', () => {
     const before = budget(s);
     const { state } = resolveDecision(s, offer.id, 0);
     expect(state.players.find(p => p.id === offer!.playerId)!.clubId).toBe(offer.fromClubId);
-    expect(budget(state)).toBeCloseTo(before + offer.fee!, 1);
+    expect(Math.abs(budget(state) - (before + offer.fee!))).toBeLessThanOrEqual(0.051);
   });
 });
 

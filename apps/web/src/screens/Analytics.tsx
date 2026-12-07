@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { clubById, goalReplay, passNetwork, shotSummary, xgTimeline, type GameState, type MatchResult, type Shot } from '@gaffer/engine';
+import { clubById, galaxyClubName, goalReplay, passNetwork, shotSummary, xgTimeline, type GameState, type MatchResult, type Shot } from '@gaffer/engine';
 
 /** Validated two-series palette (dark surface): home gold, away blue. Shape carries identity too. */
 const C = { home: '#C4950E', away: '#5E8CF0', grid: 'rgba(245,243,234,0.18)', line: 'rgba(245,243,234,0.55)' };
@@ -155,8 +155,8 @@ function Replay({ m, shot }: { m: MatchResult; shot: Shot }) {
 export function MatchAnalytics({ game, m }: { game: GameState; m: MatchResult }) {
   const [view, setView] = useState<View>('Shots');
   const [goal, setGoal] = useState(0);
-  const name = (id: string) => game.players.find(p => p.id === id)?.name ?? '—';
-  const homeName = clubById(game, m.home)?.name ?? m.home, awayName = clubById(game, m.away)?.name ?? m.away;
+  const name = (id: string) => game.players.find(p => p.id === id)?.name ?? m.lineups?.home.concat(m.lineups.away).find(x => x.id === id)?.name ?? '—';
+  const homeName = clubById(game, m.home)?.name ?? galaxyClubName(m.home), awayName = clubById(game, m.away)?.name ?? galaxyClubName(m.away);
   if (!m.shots) return null;
   const hs = shotSummary(m, 'home'), as = shotSummary(m, 'away');
   const goals = m.shots.filter(s => s.outcome === 'goal');

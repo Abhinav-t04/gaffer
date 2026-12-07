@@ -97,7 +97,7 @@ export interface Fixture {
   homeGoals?: number;
   awayGoals?: number;
   /** Missing = league match. 'cup' = a Hyper Cuppa tie, played midweek. */
-  comp?: 'cup';
+  comp?: 'cup' | 'galaxy';
   /** Cup round, 1 = round of 32 ... 5 = final. */
   round?: number;
   replay?: boolean;
@@ -105,6 +105,16 @@ export interface Fixture {
   winner?: string;
   /** Penalty shoot-out score, home first, e.g. "4-3". */
   pens?: string;
+}
+
+export interface GalaxyState {
+  season: number;
+  groups: string[][];
+  /** Round being played, 1-6; 7 when over. 0 = not in it this season (no draw). */
+  round: number;
+  winner?: string;
+  /** Best stage the user reached: 0 none, 1 groups, 4 QF, 5 SF, 6 final, 7 won. */
+  userBest: number;
 }
 
 export interface CupState {
@@ -267,6 +277,8 @@ export interface GameState {
   mentors: Record<string, string>;
   /** Poker night in progress (v1.1), or null. */
   poker: PokerNight | null;
+  /** v1.2: the Galaxy Cup this season. */
+  galaxy: GalaxyState;
   /** v1.2: reports from the last few international breaks. */
   intlBreaks: IntlBreak[];
   /** Contract talks in progress (v1.1), or null. */
@@ -348,6 +360,8 @@ export interface CareerSeason {
   tier?: 1 | 2;
   /** Best cup round reached (6 = won). */
   cup?: number;
+  /** Best Galaxy Cup stage (7 = won). */
+  galaxy?: number;
   /** 'up' promoted, 'down' relegated at the end of this season. */
   move?: 'up' | 'down';
 }

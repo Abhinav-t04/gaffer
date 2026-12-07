@@ -16,15 +16,16 @@ export function recordSeason(s: GameState): void {
   const tier = userTier(s);
   const move = tier === 1 && i + 1 > 17 ? 'down' as const : tier === 2 && i + 1 <= 3 ? 'up' as const : undefined;
   s.career.push({ season: s.season, clubId: s.userClubId, position: i + 1, points: r.points, won: r.won, drawn: r.drawn, lost: r.lost, gf: r.gf, ga: r.ga,
-    tier, cup: s.cup?.userBest ?? 0, ...(move ? { move } : {}) });
+    tier, cup: s.cup?.userBest ?? 0, galaxy: s.galaxy?.season === s.season ? s.galaxy.userBest : 0, ...(move ? { move } : {}) });
 }
 
 /** Points for one season: league finish, points won, and bonuses for titles and the top four. */
 export function seasonScore(c: CareerSeason): number {
   const cup = c.cup === 6 ? 150 : c.cup === 5 ? 50 : 0;
   const move = c.move === 'up' ? 150 : c.move === 'down' ? -100 : 0;
+  const gx = c.galaxy === 7 ? 250 : c.galaxy === 6 ? 80 : c.galaxy === 5 ? 40 : 0;
   if ((c.tier ?? 1) === 2) return (21 - c.position) * 4 + Math.round(c.points / 2) + cup + move;
-  return (21 - c.position) * 10 + c.points + (c.position === 1 ? 300 : c.position <= 4 ? 100 : 0) + cup + move;
+  return (21 - c.position) * 10 + c.points + (c.position === 1 ? 300 : c.position <= 4 ? 100 : 0) + cup + move + gx;
 }
 
 export interface CareerSummary {

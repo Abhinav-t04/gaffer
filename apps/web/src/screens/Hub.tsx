@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ACTIONS, BREAK_AFTER, CUP_NAME, assistantAdvice, frontPage, intlReport, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
+import { ACTIONS, BREAK_AFTER, CUP_NAME, GALAXY_NAME, GALAXY_ROUNDS, galaxyClubName, assistantAdvice, frontPage, intlReport, DIFFICULTY, SEASON_WEEKS, clubById, isDerby, refereeFor, roundName, table, tierName, userTier, weatherFor, type Focus, type GameState, type WeekReport } from '@gaffer/engine';
 import { SPEED_MS, type Settings } from '../store';
 import { MatchAnalytics } from './Analytics';
 
@@ -172,6 +172,12 @@ export function Hub({ game, settings, onPlay, onNextSeason, onNewCareer, onResol
               <span style={{ fontSize: 14, borderLeft: '3px solid var(--link)', paddingLeft: 8 }}>
                 <strong>{game.staff.assistant.name}</strong> <span className="muted">(assistant, {game.staff.assistant.level}★)</span>: “{a.line}” <span className="mono muted">Win chance {a.win}% ±{a.plusMinus}</span>
               </span>); })()}
+            {(() => {
+              const gt = game.fixtures.find(f => f.comp === 'galaxy' && f.week === game.week && f.homeGoals === undefined && (f.home === game.userClubId || f.away === game.userClubId));
+              if (!gt) return null;
+              const o = gt.home === game.userClubId ? gt.away : gt.home;
+              return <span className="warn" style={{ fontSize: 14 }}>Midweek: {GALAXY_NAME} {GALAXY_ROUNDS[(gt.round ?? 1) - 1]} {gt.home === game.userClubId ? 'at home to' : 'away at'} {clubById(game, o)?.name ?? galaxyClubName(o)}.</span>;
+            })()}
             {cupTie && cupOpp && (
               <>
                 <span className="warn" style={{ fontSize: 14 }}>Midweek: {CUP_NAME} {roundName(cupTie.round ?? 1)}{cupTie.replay ? ' replay' : ''} {cupTie.home === game.userClubId ? 'at home to' : 'away at'} {cupOpp.name}. Two games this week: watch the legs.</span>
@@ -244,8 +250,10 @@ function Decisions({ game, onResolve }: { game: GameState; onResolve: (id: strin
 }
 
 export function Matchday({ game, report, settings, onDone }: { game: GameState; report: WeekReport; settings: Settings; onDone: () => void }) {
-  const [leg, setLeg] = useState<'league' | 'cup'>(report.userMatch ? 'league' : 'cup');
-  const m = leg === 'cup' ? report.userCupMatch : report.userMatch;
+  const legs = (['league', 'cup', 'galaxy'] as const).filter(l => (l === 'league' ? report.userMatch : l === 'cup' ? report.userCupMatch : report.userGalaxyMatch));
+  const [leg, setLeg] = useState<'league' | 'cup' | 'galaxy'>(legs[0] ?? 'league');
+  const m = leg === 'cup' ? report.userCupMatch : leg === 'galaxy' ? report.userGalaxyMatch : report.userMatch;
+  const nextLeg = legs[legs.indexOf(leg) + 1];
   const delay = SPEED_MS[settings.matchSpeed];
   const [minute, setMinute] = useState(delay === 0 ? 90 : 0);
   useEffect(() => {
@@ -253,21 +261,21 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
     const id = window.setTimeout(() => setMinute(x => x + 1), delay);
     return () => window.clearTimeout(id);
   }, [minute, delay]);
-  const name = (id: string) => clubById(game, id)?.name ?? id;
+  const name = (id: string) => clubById(game, id)?.name ?? galaxyClubName(id);
   const shown = useMemo(() => (m ? m.events.filter(e => e.minute <= minute) : []), [m, minute]);
   if (!m) return <div className="card"><p>No match for you this week.</p><button className="btn" onClick={onDone}>Continue</button></div>;
   const scoring = ['goal', 'penalty-goal', 'own-goal', 'howler'];
   const hg = shown.filter(e => scoring.includes(e.kind) && e.side === 'home').length;
   const ag = shown.filter(e => scoring.includes(e.kind) && e.side === 'away').length;
   const done = minute >= 90;
-  const cupNext = leg === 'league' && !!report.userCupMatch;
-  const cupNotes = report.notes.filter(n => n.startsWith(CUP_NAME) || n.startsWith('Giant-killed'));
+  const cupNext = !!nextLeg;
+  const cupNotes = report.notes.filter(n => (leg === 'cup' && (n.startsWith(CUP_NAME) || n.startsWith('Giant-killed'))) || (leg === 'galaxy' && n.startsWith(GALAXY_NAME)));
   const colour = (k: string) => (scoring.includes(k) || k === 'moment' ? 'var(--yellow)' : k === 'red' || k === 'injury' || k === 'disallowed' ? 'var(--red)' : k === 'yellow' ? 'var(--orange)' : k === 'talk' ? 'var(--link)' : 'var(--muted)');
   const big = (k: string) => scoring.includes(k) || k === 'moment' || k === 'talk';
   return (
     <div className="row">
       <section className="grow">
-        {leg === 'cup' && <span className="label" style={{ color: 'var(--yellow)' }}>Midweek · {CUP_NAME}</span>}
+        {leg !== 'league' && <span className="label" style={{ color: 'var(--yellow)' }}>Midweek · {leg === 'cup' ? CUP_NAME : GALAXY_NAME}</span>}
         <div className="card" style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ flex: '1 1 200px' }}>{name(m.home)}</h2>
           <div style={{ textAlign: 'center' }}>
@@ -276,7 +284,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           </div>
           <h2 style={{ flex: '1 1 200px', textAlign: 'right' }}>{name(m.away)}</h2>
         </div>
-        {done && leg === 'cup' && cupNotes.map((n, i) => <div key={i} className="banner">{n}</div>)}
+        {done && leg !== 'league' && cupNotes.map((n, i) => <div key={i} className="banner">{n}</div>)}
         <div className="card">
           <h2>Live feed</h2>
           <div className="feed">
@@ -295,7 +303,7 @@ export function Matchday({ game, report, settings, onDone }: { game: GameState; 
           </tbody></table>
           {m.referee && <span className="mono muted" style={{ fontSize: 12 }}>Referee {m.referee}{m.weather && m.weather !== 'Clear' ? ` · ${m.weather}` : ''}</span>}
           {!done && <button className="pill" onClick={() => setMinute(90)}>Skip to full time</button>}
-          {done && cupNext && <button className="btn" onClick={() => { setLeg('cup'); setMinute(delay === 0 ? 90 : 0); }}>Midweek cup tie →</button>}
+          {done && cupNext && <button className="btn" onClick={() => { setLeg(nextLeg!); setMinute(delay === 0 ? 90 : 0); }}>{nextLeg === 'galaxy' ? `${GALAXY_NAME} game →` : 'Midweek cup tie →'}</button>}
           {done && !cupNext && <button className="btn" onClick={onDone}>Continue →</button>}
         </div>
         {done && leg === 'league' && (

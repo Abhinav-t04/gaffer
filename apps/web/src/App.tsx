@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DIFFICULTY, clubById, migrate, planWeek, playWeek, resolveDecision, retire, setCupTeam, startNextSeason, applyDatabase, type Database, type Focus, type GameState, type Tactic } from '@gaffer/engine';
 import { Finances, Transfers } from './screens/Economy';
 import { StaffScreen } from './screens/Staff';
+import { GalaxyScreen } from './screens/Galaxy';
 import { Chirpr, Moments } from './screens/Story';
 import { Backroom, Casino } from './screens/Dark';
 import { Legacy } from './screens/Legacy';
@@ -12,7 +13,7 @@ import { TEXT_SCALE, load, loadDb, save, type Screen, type Session, type Setting
 
 const TABS: { id: Screen; label: string }[] = [
   { id: 'hub', label: 'Club hub' }, { id: 'squad', label: 'Squad' }, { id: 'tactics', label: 'Tactics' },
-  { id: 'table', label: 'Table' }, { id: 'cup', label: 'Cup' }, { id: 'transfers', label: 'Transfers' }, { id: 'staff', label: 'Staff' }, { id: 'finances', label: 'Finances' },
+  { id: 'table', label: 'Table' }, { id: 'cup', label: 'Cup' }, { id: 'galaxy', label: 'Galaxy' }, { id: 'transfers', label: 'Transfers' }, { id: 'staff', label: 'Staff' }, { id: 'finances', label: 'Finances' },
   { id: 'chirpr', label: 'Chirpr' }, { id: 'moments', label: 'Legends' }, { id: 'casino', label: 'Casino' },
   { id: 'backroom', label: 'Backroom' }, { id: 'career', label: 'Career' },
   { id: 'settings', label: 'Settings' },
@@ -89,6 +90,7 @@ export function App() {
       {screen === 'tactics' && <Tactics game={game} onChange={(t: Tactic) => setGame({ ...game, tactics: { ...game.tactics, [game.userClubId]: t } }, 'tactics')} />}
       {screen === 'table' && <LeagueTable game={game} />}
       {screen === 'cup' && <CupScreen game={game} />}
+      {screen === 'galaxy' && <GalaxyScreen game={game} />}
       {screen === 'transfers' && <Transfers game={game} setGame={g => setGame(g, 'transfers')} />}
       {screen === 'finances' && <Finances game={game} setGame={g => setGame(g, 'finances')} />}
       {screen === 'chirpr' && <Chirpr game={game} />}

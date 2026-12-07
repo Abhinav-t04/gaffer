@@ -40,6 +40,7 @@ export function migrate(state: GameState): GameState {
   s.achievements ??= {};
   s.haggle ??= null;
   s.intlBreaks ??= [];
+  s.galaxy ??= { season: s.season, groups: [], round: 7, userBest: 0 };
   return s;
 }
 

@@ -49,14 +49,14 @@ export const CLUBS2: ReadonlyArray<Omit<Club, 'budget'>> = [
   { id: 'ltn', name: 'Luton Towm', short: 'LTN', rep: 45, colour: '#F78F1E', tier: 2 },
 ];
 
-const FIRST = [
+export const FIRST = [
   'Kevin', 'Olu', 'Barry', 'Sven', 'Rico', 'Pip', 'Dex', 'Marco', 'Tomás', 'Gus', 'Dmitri', 'Jonno', 'Ivo',
   'Ayo', 'Zippy', 'Les', 'Terry', 'Hands', 'Fenwick', 'Big Sam', 'Lenny', 'Kaz', 'Bjorn', 'Dimi', 'Rafa',
   'Nico', 'Kwame', 'Yuki', 'Paddy', 'Ozzy', 'Jimmy', 'Hugo', 'Mo', 'Stan', 'Vinnie', 'Arlo', 'Teddy',
   'Luka', 'Sami', 'Chip',
 ] as const;
 
-const LAST = [
+export const LAST = [
   'Dropkick', 'Panenka', 'Nutmeg', 'Shinpad', 'Rabona', 'Crossbar', 'Hattrick', 'Offside', 'Keepy-Uppy',
   'Groundhopper', 'Overlap', 'Brickwall', 'Metronome', 'McStepover', 'Tapin', 'Header', 'Volley', 'Backheel',
   'Slidetackle', 'Cleansheet', 'Throwin', 'Cornerflag', 'Studs', 'Toepoke', 'Scissorkick', 'Linesman',
